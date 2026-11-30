@@ -1,0 +1,103 @@
+# ==========================================
+# Redirecciones SEO y Configuración de Apache
+# ARS Advocats i Assessors
+# ==========================================
+
+RewriteEngine On
+RewriteBase /
+
+# 1. Forzar HTTPS y canónico www (evita contenido duplicado www vs no-www)
+RewriteCond %{HTTPS} !=on [OR]
+RewriteCond %{HTTP_HOST} !^www\. [NC]
+RewriteRule ^ https://www.arsadvocats.com%{REQUEST_URI} [L,R=301]
+
+# 2. Redirecciones 301 de URLs antiguas de WordPress y página 404 corporativa
+ErrorDocument 404 /404.html
+RewriteRule ^panell-ars/?$ /estadistiques.php?k=ars2026-8f4c9a2e [L,QSA]
+RewriteRule ^(presentacio|qui-som)/?$ /#presentacio [R=301,L,NE]
+RewriteRule ^(equip|el-equip)/?$ /#equip [R=301,L,NE]
+RewriteRule ^(especialitats|serveis|arees-de-practica)/?$ /#especialitats [R=301,L,NE]
+RewriteRule ^contacte/?$ /#contacte [R=301,L,NE]
+RewriteRule ^(es/)?(presentacion|quienes-somos)/?$ /es/#presentacio [R=301,L,NE]
+RewriteRule ^(es/)?equipo/?$ /es/#equip [R=301,L,NE]
+RewriteRule ^(es/)?(especialidades|servicios|areas-de-practica)/?$ /es/#especialitats [R=301,L,NE]
+RewriteRule ^(es/)?contacto/?$ /es/#contacte [R=301,L,NE]
+RewriteRule ^(en/)?(about|about-us)/?$ /en/#presentacio [R=301,L,NE]
+RewriteRule ^(en/)?team/?$ /en/#equip [R=301,L,NE]
+RewriteRule ^(en/)?(practice-areas|services)/?$ /en/#especialitats [R=301,L,NE]
+RewriteRule ^(en/)?contact/?$ /en/#contacte [R=301,L,NE]
+RewriteRule ^(dret-laboral|laboral|advocat-laboral-granollers)/?$ /advocat-laboralista-granollers/ [R=301,L,NE]
+RewriteRule ^(derecho-laboral|abogado-laboralista-granollers|abogado-laboral-granollers|es/derecho-laboral|es/dret-laboral)/?$ /es/abogado-laboralista-granollers/ [R=301,L,NE]
+RewriteRule ^(en/employment-law|employment-lawyer-granollers)/?$ /en/employment-lawyer-granollers/ [R=301,L,NE]
+RewriteRule ^(dret-familia|familia|divorcis)/?$ /advocat-familia-divorcis-granollers/ [R=301,L,NE]
+RewriteRule ^(derecho-familia|divorcios|abogado-familia-divorcios-granollers|es/familia|es/divorcios)/?$ /es/abogado-familia-divorcios-granollers/ [R=301,L,NE]
+RewriteRule ^(herencies|successions|testaments)/?$ /advocat-herencies-successions-granollers/ [R=301,L,NE]
+RewriteRule ^(herencias|sucesiones|abogado-herencias-sucesiones-granollers|es/herencias|es/sucesiones)/?$ /es/abogado-herencias-sucesiones-granollers/ [R=301,L,NE]
+RewriteRule ^(dret-penal|penal)/?$ /advocat-penalista-granollers/ [R=301,L,NE]
+RewriteRule ^(derecho-penal|abogado-penalista-granollers|es/penal|es/derecho-penal)/?$ /es/abogado-penalista-granollers/ [R=301,L,NE]
+RewriteRule ^(dret-immobiliari|immobiliari|desnonaments)/?$ /advocat-immobiliari-desnonaments-granollers/ [R=301,L,NE]
+RewriteRule ^(derecho-inmobiliario|inmobiliario|desahucios|abogado-inmobiliario-desahucios-granollers|es/inmobiliario|es/desahucios)/?$ /es/abogado-inmobiliario-desahucios-granollers/ [R=301,L,NE]
+RewriteRule ^(dret-mercantil|mercantil|segona-oportunitat)/?$ /advocat-mercantil-segona-oportunitat-granollers/ [R=301,L,NE]
+RewriteRule ^(derecho-mercantil|segunda-oportunidad|abogado-mercantil-segunda-oportunidad-granollers|es/mercantil|es/segunda-oportunidad)/?$ /es/abogado-mercantil-segunda-oportunidad-granollers/ [R=301,L,NE]
+RewriteRule ^(dret-civil|civil|contractes|reclamacions)/?$ /advocat-civil-reclamacions-granollers/ [R=301,L,NE]
+RewriteRule ^(derecho-civil|reclamaciones|abogado-civil-reclamaciones-granollers|es/civil|es/reclamaciones)/?$ /es/abogado-civil-reclamaciones-granollers/ [R=301,L,NE]
+
+# 2b. Telemetría GEO Server-Side para Bots de IA y Buscadores (transparente 200 OK)
+RewriteCond %{ENV:REDIRECT_STATUS} ^$
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{HTTP_USER_AGENT} (OAI-SearchBot|ChatGPT-User|GPTBot|PerplexityBot|ClaudeBot|anthropic-ai|Google-Extended|GoogleOther|Applebot-Extended|Bingbot|Googlebot) [NC]
+RewriteCond %{REQUEST_URI} ^(/|/index\.html|/(es|en)(/|/index\.html)?|/advocat-[a-z0-9-]+(/|/index\.html)?|/es/abogado-[a-z0-9-]+(/|/index\.html)?|/en/[a-z0-9-]+-granollers(/|/index\.html)?|/llms\.txt|/sitemap\.xml)$
+RewriteRule ^ /estadistiques.php?__bot_proxy=1 [L,QSA]
+
+# 3. Seguridad: Desactivar listado de directorios y proteger archivos sensibles
+Options -Indexes
+RewriteRule ^stats-data(/|$) - [F,L]
+
+<FilesMatch "^\.(git|github|env|htaccess|gitignore|DS_Store)">
+  Require all denied
+</FilesMatch>
+
+<FilesMatch "\.(zip|psd|docx|bak|config)$">
+  Require all denied
+</FilesMatch>
+
+# 4. Cabeceras de Seguridad HTTP
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  Header set X-Frame-Options "SAMEORIGIN"
+  Header set X-XSS-Protection "1; mode=block"
+  Header set Referrer-Policy "strict-origin-when-cross-origin"
+  Header set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" env=HTTPS
+</IfModule>
+
+# 5. Compresión DEFLATE (GZIP)
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css text/javascript application/javascript application/json image/svg+xml
+</IfModule>
+
+# 6. Caché de recursos estáticos (Core Web Vitals & PageSpeed)
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresDefault "access plus 1 month"
+  ExpiresByType text/html "access plus 0 seconds"
+  ExpiresByType text/css "access plus 1 year"
+  ExpiresByType application/javascript "access plus 1 year"
+  ExpiresByType text/javascript "access plus 1 year"
+  ExpiresByType image/x-icon "access plus 1 year"
+  ExpiresByType image/jpeg "access plus 1 year"
+  ExpiresByType image/png "access plus 1 year"
+  ExpiresByType image/webp "access plus 1 year"
+  ExpiresByType image/svg+xml "access plus 1 year"
+  ExpiresByType font/woff2 "access plus 1 year"
+  ExpiresByType font/woff "access plus 1 year"
+</IfModule>
+
+<IfModule mod_headers.c>
+  <FilesMatch "\.(css|js|png|jpg|jpeg|gif|ico|svg|woff2|woff)$">
+    Header set Cache-Control "max-age=31536000, public"
+  </FilesMatch>
+  <FilesMatch "\.(html|htm)$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+  </FilesMatch>
+</IfModule>
