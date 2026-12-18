@@ -1,7 +1,11 @@
 import os
 import re
+import io
 import json
 import base64
+import hashlib
+import ipaddress
+import socket
 import urllib.parse
 import unicodedata
 from pathlib import Path
@@ -9,14 +13,17 @@ from typing import Dict, Any, List, Optional
 from concurrent.futures import ThreadPoolExecutor
 
 import requests
+from dotenv import load_dotenv
 from jinja2 import Environment, FileSystemLoader
+from PIL import Image, ImageOps
 
 from instagram_extractor import obtener_datos_completos_instagram, generar_datos_instagram_mock
 from stitch_designer import sintetizar_design_system
 
 BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env", override=False)
 
-env = Environment(loader=FileSystemLoader(str(BASE_DIR / "templates")))
+env = Environment(loader=FileSystemLoader(str(BASE_DIR / "templates")), autoescape=True)
 
 def slugify(text: str) -> str:
     """Convierte texto en slug URL seguro (ej: 'Taller Dani & Hijos' -> 'taller-dani-hijos')."""
@@ -71,6 +78,25 @@ DIRECTORY_DOMAINS = [
     "peluqueriamaster.com", "badalona.infoisinfo.es", "elflequillo.com", "peluquerialolas.es"
 ]
 
+def _es_url_publica_segura(url_web: str) -> bool:
+    """Valida que la URL apunte a un host HTTP(S) público (evita SSRF hacia localhost o IPs privadas)."""
+    try:
+        parsed = urllib.parse.urlparse(url_web)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            return False
+        host = parsed.hostname.lower()
+        if host in ("localhost", "127.0.0.1", "::1", "0.0.0.0"):
+            return False
+        infos = socket.getaddrinfo(host, None)
+        for info in infos:
+            ip = ipaddress.ip_address(info[4][0])
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+                return False
+        return True
+    except Exception:
+        return False
+
+
 def extraer_contenido_web_existente(url_web: str) -> Dict[str, Any]:
     """
     Rastrea y extrae la información clave del sitio web oficial existente del comercio:
@@ -82,6 +108,9 @@ def extraer_contenido_web_existente(url_web: str) -> Dict[str, Any]:
     - Color de marca corporativo.
     """
     if not url_web or not isinstance(url_web, str) or not url_web.startswith("http"):
+        return {}
+
+    if not _es_url_publica_segura(url_web):
         return {}
     
     url_low = url_web.lower()
@@ -104,7 +133,7 @@ def extraer_contenido_web_existente(url_web: str) -> Dict[str, Any]:
     resp = None
     for try_url in urls_to_try:
         try:
-            resp = requests.get(try_url, headers=headers, timeout=10, verify=False)
+            resp = requests.get(try_url, headers=headers, timeout=10, verify=True)
             if resp.status_code == 200 and resp.text:
                 url_web = try_url
                 break
@@ -226,8 +255,10 @@ def extraer_contenido_web_existente(url_web: str) -> Dict[str, Any]:
 
         # Consultar subpáginas encontradas
         for sub_url in sub_urls[:2]:
+            if not _es_url_publica_segura(sub_url):
+                continue
             try:
-                sub_resp = requests.get(sub_url, headers=headers, timeout=6, verify=False)
+                sub_resp = requests.get(sub_url, headers=headers, timeout=6, verify=True)
                 if sub_resp.status_code == 200:
                     sub_soup = BeautifulSoup(sub_resp.text, "html.parser")
                     for t in sub_soup.find_all("a", href=re.compile(r"^tel:", re.I)):
@@ -264,6 +295,97 @@ def extraer_contenido_web_existente(url_web: str) -> Dict[str, Any]:
     except Exception as e:
         print(f"[Web Extractor Warning] No se pudo extraer datos de {url_web}: {e}")
         return {}
+
+
+def _guardar_bytes_como_webp(raw_bytes: bytes, dest_path: Path, max_width: int = 1000, quality: int = 82) -> bool:
+    """Convierte bytes de imagen a WebP redimensionado (máx. max_width px) para cargas <250KB."""
+    try:
+        dest_path.parent.mkdir(parents=True, exist_ok=True)
+        with Image.open(io.BytesIO(raw_bytes)) as img:
+            img = ImageOps.exif_transpose(img)
+            if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
+                img = img.convert("RGBA")
+            else:
+                img = img.convert("RGB")
+            if img.width > max_width:
+                new_h = max(1, int(img.height * (max_width / img.width)))
+                img = img.resize((max_width, new_h), Image.Resampling.LANCZOS)
+            img.save(dest_path, format="WEBP", quality=quality, method=4)
+        return dest_path.exists() and dest_path.stat().st_size > 0
+    except Exception as e:
+        print(f"[WebP Optimizer] Error convirtiendo imagen: {e}")
+        return False
+
+
+def descargar_y_optimizar_webp(
+    url: str,
+    images_dir: Path,
+    prefix: str = "img",
+    max_width: int = 1000,
+    quality: int = 82,
+    timeout: int = 12,
+) -> str:
+    """
+    Descarga una imagen (o decodifica data:image) y la guarda en images_dir como .webp optimizado.
+    Devuelve la ruta relativa 'images/<archivo>.webp' o '' si falla.
+    """
+    if not url or not isinstance(url, str):
+        return ""
+
+    digest = hashlib.sha1(url.encode("utf-8")).hexdigest()[:10]
+    filename = f"{prefix}_{digest}.webp"
+    dest_path = images_dir / filename
+    if dest_path.exists() and dest_path.stat().st_size > 0:
+        return f"images/{filename}"
+
+    raw_bytes = None
+    if url.startswith("data:image"):
+        try:
+            _, b64_data = url.split(",", 1)
+            raw_bytes = base64.b64decode(b64_data)
+        except Exception:
+            return ""
+    else:
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+            "Referer": "https://www.instagram.com/",
+            "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+        }
+        try:
+            resp = requests.get(url, headers=headers, timeout=timeout)
+            if resp.status_code == 200 and resp.content and len(resp.content) > 200:
+                raw_bytes = resp.content
+        except Exception as e:
+            print(f"[WebP Downloader] No se pudo descargar {url[:80]} ({e})")
+            return ""
+
+    if raw_bytes and _guardar_bytes_como_webp(raw_bytes, dest_path, max_width=max_width, quality=quality):
+        return f"images/{filename}"
+    return ""
+
+
+def optimizar_imagenes_en_paralelo(urls: List[str], images_dir: Path, max_width: int = 1000) -> Dict[str, str]:
+    """Descarga y optimiza a WebP todas las URLs en paralelo, devolviendo {url_original: 'images/...webp'}."""
+    unique_urls = list(dict.fromkeys([u for u in urls if u and isinstance(u, str)]))
+    if not unique_urls:
+        return {}
+
+    images_dir.mkdir(parents=True, exist_ok=True)
+    mapping: Dict[str, str] = {}
+    with ThreadPoolExecutor(max_workers=min(8, len(unique_urls))) as pool:
+        futures = {
+            pool.submit(descargar_y_optimizar_webp, u, images_dir, "media", max_width): u
+            for u in unique_urls
+        }
+        for f in futures:
+            orig = futures[f]
+            try:
+                rel = f.result()
+                if rel:
+                    mapping[orig] = rel
+            except Exception:
+                pass
+    return mapping
 
 
 def descargar_imagenes_en_paralelo(urls: List[str]) -> Dict[str, str]:
@@ -759,7 +881,11 @@ def generar_web_comercio(lead: Dict[str, Any], cliente_gemini=None, plantilla_se
         else:
             web_content["detalle_image_url"] = ig_data.get("avatar_url", "")
 
-    # 4. Descargar e incrustar todas las imágenes en Base64 en paralelo (evita bloqueo de CORS/CORP en Chrome)
+    # 4. Descargar y optimizar todas las imágenes a WebP local (evita CORS/CORP y HTMLs de 5-11 MB)
+    slug = slugify(f"{nombre}-{ciudad}")
+    demo_dir = BASE_DIR / "demos" / slug
+    images_dir = demo_dir / "images"
+
     urls_a_descargar = []
     if web_content.get("hero_image_url"):
         urls_a_descargar.append(web_content["hero_image_url"])
@@ -776,34 +902,36 @@ def generar_web_comercio(lead: Dict[str, Any], cliente_gemini=None, plantilla_se
         if s.get("imagen"):
             urls_a_descargar.append(s["imagen"])
 
-    # Descarga concurrente ultrarrápida
-    b64_map = descargar_imagenes_en_paralelo(urls_a_descargar)
+    # Descarga y conversión concurrente a WebP (máx. 1000px)
+    webp_map = optimizar_imagenes_en_paralelo(urls_a_descargar, images_dir, max_width=1000)
 
-    if web_content.get("hero_image_url") in b64_map:
-        web_content["hero_image_url"] = b64_map[web_content["hero_image_url"]]
-    if web_content.get("detalle_image_url") in b64_map:
-        web_content["detalle_image_url"] = b64_map[web_content["detalle_image_url"]]
+    def _is_local_img(val: str) -> bool:
+        return bool(val and val.startswith("images/") and (demo_dir / val).exists())
 
-    if ig_data.get("avatar_url") in b64_map:
-        ig_data["avatar_url"] = b64_map[ig_data["avatar_url"]]
-    if ig_data.get("avatar") in b64_map:
-        ig_data["avatar"] = b64_map[ig_data["avatar"]]
+    if web_content.get("hero_image_url") in webp_map:
+        web_content["hero_image_url"] = webp_map[web_content["hero_image_url"]]
+    if web_content.get("detalle_image_url") in webp_map:
+        web_content["detalle_image_url"] = webp_map[web_content["detalle_image_url"]]
+
+    if ig_data.get("avatar_url") in webp_map:
+        ig_data["avatar_url"] = webp_map[ig_data["avatar_url"]]
+    if ig_data.get("avatar") in webp_map:
+        ig_data["avatar"] = webp_map[ig_data["avatar"]]
     if not ig_data.get("avatar_url") and ig_data.get("avatar"):
         ig_data["avatar_url"] = ig_data["avatar"]
     elif not ig_data.get("avatar") and ig_data.get("avatar_url"):
         ig_data["avatar"] = ig_data["avatar_url"]
 
     for p in ig_data.get("posts", []):
-        if p.get("image_url") in b64_map:
-            p["image_url"] = b64_map[p["image_url"]]
+        if p.get("image_url") in webp_map:
+            p["image_url"] = webp_map[p["image_url"]]
 
     for s in web_content.get("servicios", []):
-        if s.get("imagen") in b64_map:
-            s["imagen"] = b64_map[s["imagen"]]
+        if s.get("imagen") in webp_map:
+            s["imagen"] = webp_map[s["imagen"]]
 
     # 4.1 Garantía absoluta contra imágenes rotas o en blanco:
-    # Si alguna imagen de Instagram falló al descargarse (por DNS efímero de Meta, token expirado o timeout),
-    # o si no empieza con 'data:image', recurrimos inmediatamente al catálogo temático curado y lo incrustamos en Base64.
+    # Si alguna imagen falló al descargarse, usar catálogo temático curado y optimizarlo a WebP.
     mock_dataset = None
 
     def obtener_mock():
@@ -814,23 +942,26 @@ def generar_web_comercio(lead: Dict[str, Any], cliente_gemini=None, plantilla_se
 
     # Validar avatar
     avatar_val = ig_data.get("avatar_url") or ig_data.get("avatar") or ""
-    if not avatar_val.startswith("data:image"):
+    if not _is_local_img(avatar_val):
         fallback_avatar = obtener_mock().get("avatar_url")
         if fallback_avatar:
-            b64_av = descargar_imagen_a_base64(fallback_avatar, timeout=10)
-            ig_data["avatar_url"] = b64_av
-            ig_data["avatar"] = b64_av
+            rel_av = descargar_y_optimizar_webp(fallback_avatar, images_dir, prefix="avatar", max_width=512, timeout=10)
+            if rel_av:
+                ig_data["avatar_url"] = rel_av
+                ig_data["avatar"] = rel_av
 
     # Validar posts
     posts_validos = []
     for i, p in enumerate(ig_data.get("posts", [])):
         img = p.get("image_url", "")
-        if not img.startswith("data:image"):
+        if not _is_local_img(img):
             mock_posts = obtener_mock().get("posts", [])
             if mock_posts:
                 fallback_post = mock_posts[i % len(mock_posts)]
                 fallback_img = fallback_post.get("image_url", "")
-                p["image_url"] = descargar_imagen_a_base64(fallback_img, timeout=10)
+                rel_post = descargar_y_optimizar_webp(fallback_img, images_dir, prefix="post", max_width=1000, timeout=10)
+                if rel_post:
+                    p["image_url"] = rel_post
                 if not p.get("caption"):
                     p["caption"] = fallback_post.get("caption", "")
         posts_validos.append(p)
@@ -840,18 +971,28 @@ def generar_web_comercio(lead: Dict[str, Any], cliente_gemini=None, plantilla_se
         mock_posts = obtener_mock().get("posts", [])
         for i in range(len(posts_validos), min(8, len(mock_posts))):
             extra_post = dict(mock_posts[i])
-            extra_post["image_url"] = descargar_imagen_a_base64(extra_post["image_url"], timeout=10)
+            rel_extra = descargar_y_optimizar_webp(extra_post["image_url"], images_dir, prefix="post", max_width=1000, timeout=10)
+            if rel_extra:
+                extra_post["image_url"] = rel_extra
             posts_validos.append(extra_post)
 
     ig_data["posts"] = posts_validos
 
+    # Validar hero / detalle con los posts locales disponibles si quedaron sin optimizar
+    if not _is_local_img(web_content.get("hero_image_url", "")) and posts_validos:
+        web_content["hero_image_url"] = posts_validos[0].get("image_url", "")
+    if not _is_local_img(web_content.get("detalle_image_url", "")) and len(posts_validos) > 1:
+        web_content["detalle_image_url"] = posts_validos[1].get("image_url", "")
+
     # Validar servicios
     for i, s in enumerate(web_content.get("servicios", [])):
-        if not s.get("imagen", "").startswith("data:image"):
+        if not _is_local_img(s.get("imagen", "")):
             mock_posts = obtener_mock().get("posts", [])
             if mock_posts:
                 fallback_img = mock_posts[i % len(mock_posts)].get("image_url", "")
-                s["imagen"] = descargar_imagen_a_base64(fallback_img, timeout=10)
+                rel_srv = descargar_y_optimizar_webp(fallback_img, images_dir, prefix="srv", max_width=800, timeout=10)
+                if rel_srv:
+                    s["imagen"] = rel_srv
 
     # 5. Generar enlaces de acción rápida (Teléfono / WhatsApp / Instagram Direct)
     clean_phone = re.sub(r"[^\d+]", "", telefono or "")
@@ -877,8 +1018,23 @@ def generar_web_comercio(lead: Dict[str, Any], cliente_gemini=None, plantilla_se
     else:
         whatsapp_url = "#contacto"
 
-    slug = slugify(f"{nombre}-{ciudad}")
     categoria_clean = web_content.get("categoria_clean") or limpiar_categoria(categoria)
+    public_base_url = os.getenv("CLOUDFLARE_PAGES_BASE_URL", "https://instaleads-demos.pages.dev").rstrip("/")
+    demo_public_url = f"{public_base_url}/{slug}/"
+    og_rel = web_content.get("hero_image_url") or ig_data.get("avatar_url") or ""
+    og_image_url = f"{demo_public_url}{og_rel}" if og_rel and not og_rel.startswith("http") else og_rel
+
+    tracking_url = (os.getenv("TRACKING_WORKER_URL", "").strip() or f"{public_base_url}/_api").rstrip("/")
+    prop_wa_raw = os.getenv("PROPOSAL_WHATSAPP_PHONE", "").strip()
+    prop_wa_digits = re.sub(r"[^\d]", "", prop_wa_raw)
+    if prop_wa_digits and "tu_" not in prop_wa_raw:
+        if len(prop_wa_digits) == 9 and prop_wa_digits[0] in ("6", "7", "8", "9"):
+            prop_wa_digits = "34" + prop_wa_digits
+        cta_msg = f"¡Hola Daniel! He visto la propuesta web interactiva para {nombre} y quiero consultar cómo activarla con nuestro dominio."
+        cta_url = f"https://api.whatsapp.com/send?phone={prop_wa_digits}&text={urllib.parse.quote(cta_msg)}"
+    else:
+        cta_url = os.getenv("PROPOSAL_CTA_URL", "https://dga-creative.netlify.app/").strip() or "https://dga-creative.netlify.app/"
+    oferta_resumen = os.getenv("PROPOSAL_OFFER_TAG", "Lista en 48h · Dominio + mantenimiento incluido").strip()
 
     # Preparar datos para la plantilla Jinja2 según el arquetipo oficial de Stitch
     template_name = design_tokens.get("template_file", "stitch_luxury_glow.html")
@@ -900,15 +1056,26 @@ def generar_web_comercio(lead: Dict[str, Any], cliente_gemini=None, plantilla_se
             "whatsapp_url": whatsapp_url,
             "instagram_url": instagram_url,
             "lat": float(lead.get("lat") or 41.3851),
-            "lon": float(lead.get("lon") or 2.1734)
+            "lon": float(lead.get("lon") or 2.1734),
+            "demo_public_url": demo_public_url,
+            "og_image_url": og_image_url,
         },
         ig=ig_data,
         design=design_tokens,
         web=web_content,
-        web_info=web_info
+        web_info=web_info,
+        propuesta={
+            "tracking_url": tracking_url,
+            "slug": slug,
+            "cta_url": cta_url,
+            "oferta_resumen": oferta_resumen,
+        },
     )
 
-    print(f"[Web Generator] ✓ Demo generada en memoria para '{nombre}' (slug: {slug}, plantilla: {design_tokens.get('template_file')})")
+    demo_dir.mkdir(parents=True, exist_ok=True)
+    (demo_dir / "index.html").write_text(rendered_html, encoding="utf-8")
+
+    print(f"[Web Generator] ✓ Demo generada para '{nombre}' (slug: {slug}, plantilla: {design_tokens.get('template_file')}, html: {len(rendered_html)//1024}KB)")
 
     return {
         "slug": slug,
@@ -921,6 +1088,7 @@ def generar_web_comercio(lead: Dict[str, Any], cliente_gemini=None, plantilla_se
         "exito_real": ig_data.get("exito_real", False),
         "sitio_web": ig_data.get("sitio_web", ""),
         "external_url": ig_data.get("external_url", ""),
-        "web_info": web_info
+        "web_info": web_info,
+        "telefono_detectado": telefono,
     }
 

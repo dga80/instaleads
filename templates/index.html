@@ -182,9 +182,9 @@
         <!-- Center: Status Breadcrumb / Active DB -->
         <div class="hidden md:flex items-center space-x-2 text-[11px] text-mac-textSecondary">
           <span class="w-1.5 h-1.5 rounded-full bg-mac-green"></span>
-          <span class="font-mono text-mac-textPrimary">data/leads.json</span>
+          <span class="font-mono text-mac-textPrimary">data/instaleads.db</span>
           <span class="text-black/30 dark:text-white/30">•</span>
-          <span>Prospección Local & IA Gemini 3.8</span>
+          <span>SQLite WAL · Prospección & IA</span>
         </div>
       </div>
 
@@ -217,16 +217,21 @@
           </button>
         </div>
 
+        <!-- Secondary Action: Sincronizar Visitas -->
+        <button id="btn-sync-tracking" onclick="sincronizarTrackingManual(this)" class="px-2.5 py-1 rounded-md hairline-all bg-white dark:bg-white/5 hover:bg-neutral-50 dark:hover:bg-white/10 text-mac-textPrimary text-[11px] font-medium transition active:scale-95 flex items-center space-x-1 shadow-subtle" title="Sincronizar aperturas y clics CTA desde Cloudflare D1">
+          <span>↻ Visitas</span>
+        </button>
+
         <!-- Secondary Action: Exportar CSV -->
         <button onclick="exportarCSV()" class="px-2.5 py-1 rounded-md hairline-all bg-white dark:bg-white/5 hover:bg-neutral-50 dark:hover:bg-white/10 text-mac-textPrimary text-[11px] font-medium transition active:scale-95 flex items-center space-x-1 shadow-subtle">
           <svg class="w-3 h-3 text-mac-textSecondary" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
           <span>Exportar CSV</span>
         </button>
 
-        <!-- Primary Action: Publicar en GitHub Pages -->
+        <!-- Primary Action: Publicar en Cloudflare Pages -->
         <button id="btn-deploy-gh" onclick="desplegarGitHubPages(this)" class="px-3 py-1 rounded-md bg-mac-accent hover:bg-mac-accentHover text-white text-[11px] font-medium shadow-sm transition active:scale-95 flex items-center space-x-1.5">
           <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-          <span id="btn-deploy-gh-text">Publicar en GitHub Pages</span>
+          <span id="btn-deploy-gh-text">Publicar en Cloudflare Pages</span>
         </button>
       </div>
     </header>
@@ -263,7 +268,25 @@
 
             <!-- Business Category Input -->
             <div id="campo-categoria-wrapper" class="relative">
-              <input type="text" id="categoria" name="categoria" required placeholder="Categoría (ej: taller de motos, peluquería...)" class="h-7 w-48 sm:w-64 px-2.5 text-xs rounded hairline-all bg-mac-card text-mac-textPrimary placeholder:text-black/30 dark:placeholder:text-white/30 focus:outline-none focus:ring-1 focus:ring-mac-accent">
+              <input type="text" id="categoria" name="categoria" required placeholder="Categoría (ej: clínica dental, fisioterapia, reformas...)" class="h-7 w-48 sm:w-60 px-2.5 text-xs rounded hairline-all bg-mac-card text-mac-textPrimary placeholder:text-black/30 dark:placeholder:text-white/30 focus:outline-none focus:ring-1 focus:ring-mac-accent">
+            </div>
+
+            <!-- Source Selector (Google Maps vs OpenStreetMap) -->
+            <div class="relative">
+              <select id="fuente-busqueda" onchange="onCambioFuenteBusqueda()" title="Fuente de prospección" class="h-7 px-2 text-[11px] rounded hairline-all bg-mac-card text-mac-textPrimary focus:outline-none focus:ring-1 focus:ring-mac-accent font-medium cursor-pointer">
+                <option value="google_maps" selected>⭐ Google Maps (Tel + Reseñas)</option>
+                <option value="osm">🗺️ OpenStreetMap (Gratis)</option>
+              </select>
+            </div>
+
+            <!-- Minimum Reviews Filter (High-Ticket Traction) -->
+            <div id="campo-min-reviews-wrapper" class="relative">
+              <select id="min-reviews" title="Filtrar por volumen mínimo de reseñas en Google Maps (negocios con caja real)" class="h-7 px-2 text-[11px] rounded hairline-all bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/30 focus:outline-none focus:ring-1 focus:ring-mac-accent font-medium cursor-pointer">
+                <option value="30" selected>🔥 30+ reseñas (Ticket Alto)</option>
+                <option value="50">💎 50+ reseñas (Consolidados)</option>
+                <option value="15">⚡ 15+ reseñas</option>
+                <option value="0">Todas las reseñas (0+)</option>
+              </select>
             </div>
 
             <!-- Action: Iniciar Escaneo -->
@@ -289,16 +312,16 @@
       <!-- Quick Preset Chips Row -->
       <div class="mt-2 pt-2 hairline-t flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex items-center space-x-1.5 overflow-x-auto pb-0.5 flex-1 min-w-0">
-          <span class="text-[10px] uppercase tracking-wider font-semibold text-mac-textTertiary mr-1 shrink-0">Presets:</span>
-          <button type="button" onclick="setPreset('taller de motos')" class="px-2 py-0.5 rounded-full bg-black/5 hover:bg-black/10 hairline-all text-mac-textSecondary text-[11px] font-medium transition shrink-0">Taller de motos</button>
+          <span class="text-[10px] uppercase tracking-wider font-semibold text-mac-textTertiary mr-1 shrink-0">Ticket Alto:</span>
+          <button type="button" onclick="setPreset('clinica dental')" class="px-2 py-0.5 rounded-full bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 text-amber-800 dark:text-amber-300 text-[11px] font-medium transition shrink-0">💎 Clínica dental</button>
+          <button type="button" onclick="setPreset('clinica de fisioterapia')" class="px-2 py-0.5 rounded-full bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 text-amber-800 dark:text-amber-300 text-[11px] font-medium transition shrink-0">💎 Fisioterapia</button>
+          <button type="button" onclick="setPreset('clinica estetica')" class="px-2 py-0.5 rounded-full bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 text-amber-800 dark:text-amber-300 text-[11px] font-medium transition shrink-0">💎 Medicina estética</button>
+          <button type="button" onclick="setPreset('reformas integrales')" class="px-2 py-0.5 rounded-full bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 text-amber-800 dark:text-amber-300 text-[11px] font-medium transition shrink-0">💎 Reformas</button>
+          <button type="button" onclick="setPreset('clinica veterinaria')" class="px-2 py-0.5 rounded-full bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 text-amber-800 dark:text-amber-300 text-[11px] font-medium transition shrink-0">💎 Veterinaria</button>
+          <button type="button" onclick="setPreset('taller de motos')" class="px-2 py-0.5 rounded-full bg-black/5 hover:bg-black/10 hairline-all text-mac-textSecondary text-[11px] font-medium transition shrink-0">Taller motos</button>
           <button type="button" onclick="setPreset('car detailing')" class="px-2 py-0.5 rounded-full bg-black/5 hover:bg-black/10 hairline-all text-mac-textSecondary text-[11px] font-medium transition shrink-0">Car Detailing</button>
-          <button type="button" onclick="setPreset('centro de uñas')" class="px-2 py-0.5 rounded-full bg-black/5 hover:bg-black/10 hairline-all text-mac-textSecondary text-[11px] font-medium transition shrink-0">Centro de uñas</button>
           <button type="button" onclick="setPreset('peluqueria')" class="px-2 py-0.5 rounded-full bg-black/5 hover:bg-black/10 hairline-all text-mac-textSecondary text-[11px] font-medium transition shrink-0">Peluquería</button>
           <button type="button" onclick="setPreset('estudio de tatuajes')" class="px-2 py-0.5 rounded-full bg-black/5 hover:bg-black/10 hairline-all text-mac-textSecondary text-[11px] font-medium transition shrink-0">Tatuajes</button>
-          <button type="button" onclick="setPreset('tartas personalizadas')" class="px-2 py-0.5 rounded-full bg-black/5 hover:bg-black/10 hairline-all text-mac-textSecondary text-[11px] font-medium transition shrink-0">Tartas</button>
-          <button type="button" onclick="setPreset('clinica dental')" class="px-2 py-0.5 rounded-full bg-black/5 hover:bg-black/10 hairline-all text-mac-textSecondary text-[11px] font-medium transition shrink-0">Clínica dental</button>
-          <button type="button" onclick="setPreset('reformas integrales')" class="px-2 py-0.5 rounded-full bg-black/5 hover:bg-black/10 hairline-all text-mac-textSecondary text-[11px] font-medium transition shrink-0">Reformas</button>
-          <button type="button" onclick="setPreset('cafeteria')" class="px-2 py-0.5 rounded-full bg-black/5 hover:bg-black/10 hairline-all text-mac-textSecondary text-[11px] font-medium transition shrink-0">Cafetería</button>
         </div>
 
         <!-- Real-time Scan Progress Bar -->
@@ -364,7 +387,7 @@
           </div>
           <div class="text-xl font-bold tracking-tight text-mac-textPrimary mt-0.5 flex items-baseline space-x-1.5">
             <span id="stat-demos" class="tabular text-mac-green">0</span>
-            <span class="text-[10px] text-mac-textTertiary font-normal">GitHub Pages</span>
+            <span class="text-[10px] text-mac-textTertiary font-normal">Cloudflare Pages</span>
           </div>
         </div>
         <div class="w-7 h-7 rounded-md bg-emerald-500/10 border border-emerald-500/15 flex items-center justify-center text-emerald-500/70">
@@ -378,7 +401,7 @@
           <div class="text-[11px] font-medium text-mac-textSecondary">Base de Datos</div>
           <div class="text-xs font-mono font-medium text-mac-textPrimary mt-0.5 flex items-center space-x-1">
             <span class="w-1.5 h-1.5 rounded-full bg-mac-green"></span>
-            <span>data/leads.json</span>
+            <span>data/instaleads.db</span>
           </div>
         </div>
         <div class="flex items-center gap-1.5">
@@ -584,7 +607,7 @@
             <div class="p-2.5 hairline-b flex items-center justify-between bg-mac-titlebar">
               <div class="flex items-center space-x-1.5">
                 <span class="w-2 h-2 rounded-full bg-mac-amber"></span>
-                <span class="font-semibold text-xs text-mac-textPrimary">3. DM Enviado</span>
+                <span class="font-semibold text-xs text-mac-textPrimary">3. Contactado (DM / WA)</span>
               </div>
               <span id="kb-count-dmenviado" class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-amber-100 text-amber-800 font-medium">0</span>
             </div>
@@ -916,6 +939,7 @@
                 <span id="modal-demo-vibe"></span>
                 <span id="modal-demo-extraccion" class="text-amber-600 dark:text-amber-400 font-medium"></span>
               </div>
+              <div id="modal-demo-tracking" class="mt-1"></div>
             </div>
             <div class="flex items-center space-x-1.5 shrink-0">
               <button id="modal-ver-demo-btn" onclick="abrirSimuladorDesdeModal()" class="px-2.5 py-1 rounded-md bg-mac-accent hover:bg-mac-accentHover text-white text-xs font-medium transition shadow-sm inline-flex items-center space-x-1.5">
@@ -974,6 +998,7 @@
             <div class="p-0.5 rounded-lg bg-black/5 dark:bg-white/10 hairline-all flex text-[11px] font-medium text-mac-textSecondary">
               <button type="button" id="btn-enfoque-sinweb" onclick="cambiarEnfoqueModal('sin_web')" class="px-2.5 py-0.5 rounded-md segmented-active">Sin Web</button>
               <button type="button" id="btn-enfoque-conweb" onclick="cambiarEnfoqueModal('con_web')" class="px-2.5 py-0.5 rounded-md text-mac-textSecondary hover:text-mac-textPrimary">Rediseño</button>
+              <button type="button" id="btn-enfoque-waas" onclick="cambiarEnfoqueModal('waas_mrr')" class="px-2.5 py-0.5 rounded-md text-mac-textSecondary hover:text-mac-textPrimary">💎 Pack Mensual</button>
             </div>
             <button type="button" id="btn-enfoque-ia" onclick="regenerarPitchModalIA(this)" title="Re-redactar con Gemini" class="h-7 px-2.5 rounded-md bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-300 border border-purple-500/25 text-[11px] font-medium flex items-center space-x-1.5 whitespace-nowrap shrink-0 transition">
               <span class="text-xs">✨</span>
@@ -1001,7 +1026,11 @@
             </span>
             <span class="text-[10px] text-mac-textTertiary font-mono">Paso 2 / Contacto Formal</span>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-[10.5px] text-mac-textSecondary mb-1">Teléfono / WhatsApp:</label>
+              <input type="tel" id="modal-lead-phone" placeholder="612 345 678" class="w-full h-8 px-2.5 text-xs rounded-md border border-black/10 dark:border-white/10 bg-mac-card dark:bg-black/30 text-mac-textPrimary focus:outline-none focus:ring-1 focus:ring-mac-accent">
+            </div>
             <div>
               <label class="block text-[10.5px] text-mac-textSecondary mb-1">Email Destinatario:</label>
               <input type="email" id="modal-lead-email" placeholder="contacto@negocio.com" class="w-full h-8 px-2.5 text-xs rounded-md border border-black/10 dark:border-white/10 bg-mac-card dark:bg-black/30 text-mac-textPrimary focus:outline-none focus:ring-1 focus:ring-mac-accent">
@@ -1011,7 +1040,11 @@
               <input type="text" id="modal-lead-subject" placeholder="Propuesta de web demo..." class="w-full h-8 px-2.5 text-xs rounded-md border border-black/10 dark:border-white/10 bg-mac-card dark:bg-black/30 text-mac-textPrimary focus:outline-none focus:ring-1 focus:ring-mac-accent">
             </div>
           </div>
-          <div class="flex justify-end pt-0.5">
+          <div class="flex justify-end gap-2 pt-0.5">
+            <button type="button" onclick="enviarWhatsAppLead(todosLosLeads[leadSeleccionadoIdx]?.osm_id, true)" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-md text-xs font-medium flex items-center space-x-1.5 transition active:scale-95 shadow-sm">
+              <span>💬</span>
+              <span>Enviar por WhatsApp</span>
+            </button>
             <button type="button" id="btn-enviar-email" onclick="enviarEmailModal(this)" class="px-3.5 py-1.5 bg-mac-textPrimary text-mac-card dark:bg-white dark:text-black hover:opacity-90 rounded-md text-xs font-medium flex items-center space-x-1.5 transition active:scale-95 shadow-sm">
               <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
               <span>Enviar por Email</span>
@@ -1064,8 +1097,8 @@
 
           <!-- Public Link Box -->
           <div class="p-2.5 rounded-lg bg-white/5 border border-white/10 space-y-1.5">
-            <div class="text-[10px] uppercase font-mono text-neutral-400">GitHub Pages URL:</div>
-            <div id="sim-url-display" class="text-xs font-mono text-blue-400 truncate select-all">dga80.github.io/instaleads/...</div>
+            <div class="text-[10px] uppercase font-mono text-neutral-400">Cloudflare Pages URL:</div>
+            <div id="sim-url-display" class="text-xs font-mono text-blue-400 truncate select-all">instaleads-demos.pages.dev/...</div>
             <button onclick="copiarUrlActualSimulador(this)" class="w-full py-1 bg-white/10 hover:bg-white/20 rounded text-[11px] text-white font-medium transition flex items-center justify-center space-x-1">
               <span>Copiar Enlace Público</span>
             </button>
@@ -1373,7 +1406,121 @@
       } catch (err) {}
     }
 
-    const GITHUB_PAGES_BASE = 'https://dga80.github.io/instaleads';
+    let GITHUB_PAGES_BASE = 'https://instaleads-demos.pages.dev';
+
+    function escapeHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function renderReviewsBadge(lead) {
+      if (!lead) return '';
+      const rev = Number(lead.reviews_count || 0);
+      const rat = Number(lead.rating || 0);
+      if (rev <= 0 && rat <= 0) return '';
+      const ratTxt = rat > 0 ? rat.toFixed(1) : '—';
+      if (rev >= 30) {
+        return `<span class="px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-mono text-[10px] font-semibold" title="Negocio consolidado en Google Maps (${rev} reseñas)">⭐ ${ratTxt} (${rev})</span>`;
+      }
+      return `<span class="px-1.5 py-0.2 rounded bg-black/5 dark:bg-white/5 text-mac-textSecondary font-mono text-[10px]" title="Valoración en Google Maps">⭐ ${ratTxt} (${rev})</span>`;
+    }
+
+    function onCambioFuenteBusqueda() {
+      const sel = document.getElementById('fuente-busqueda');
+      const wrapMin = document.getElementById('campo-min-reviews-wrapper');
+      if (!sel || !wrapMin) return;
+      if (sel.value === 'osm') {
+        wrapMin.classList.add('hidden');
+      } else {
+        wrapMin.classList.remove('hidden');
+      }
+    }
+
+    function renderTrackingBadge(lead) {
+      if (!lead || !lead.demo_slug) return '';
+      const views = Number(lead.demo_views || 0);
+      const cta = Number(lead.demo_cta_clicks || 0);
+      if (views > 0 || cta > 0) {
+        const lastTxt = lead.demo_last_viewed_at ? `Última apertura: ${formatFechaRelativa(lead.demo_last_viewed_at)}` : 'Demo abierta';
+        const ctaHtml = cta > 0
+          ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30 text-[9.5px] font-mono font-bold" title="Clics en Activar web">🔥 ${cta} CTA</span>`
+          : '';
+        return `<div class="flex items-center justify-center gap-1 mt-1 flex-wrap"><span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-500/30 text-[9.5px] font-mono font-semibold" title="${lastTxt}">👁️ ${views} vista${views === 1 ? '' : 's'}</span>${ctaHtml}</div>`;
+      }
+      return `<div class="text-[9.5px] font-mono text-mac-textTertiary mt-0.5">👁️ Sin abrir aún</div>`;
+    }
+
+    function normalizarTelefonoWA(rawTel) {
+      const digits = String(rawTel || '').replace(/[^\d]/g, '');
+      if (digits.length < 9) return '';
+      if (digits.length === 9 && /^[6789]/.test(digits)) return '34' + digits;
+      return digits;
+    }
+
+    async function sincronizarTrackingManual(btnEl) {
+      const orig = btnEl ? btnEl.innerHTML : '';
+      if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '<span>⏳</span>'; }
+      try {
+        const res = await fetch('/tracking/sync', { method: 'POST' });
+        if (res.ok) {
+          await cargarLeads();
+          mostrarToast('Telemetría de visitas sincronizada');
+        } else {
+          mostrarToast('No se pudo sincronizar telemetría', true);
+        }
+      } catch (err) {
+        mostrarToast('Error de red al sincronizar visitas', true);
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = orig; }
+      }
+    }
+
+    async function enviarWhatsAppLead(osmId, desdeModal = false) {
+      const { lead } = resolverLead(osmId);
+      if (!lead) return;
+      let rawPhone = desdeModal
+        ? (document.getElementById('modal-lead-phone')?.value || lead.telefono || '')
+        : (lead.telefono || '');
+      let phoneClean = normalizarTelefonoWA(rawPhone);
+      if (!phoneClean) {
+        const input = prompt(`Introduce el teléfono o WhatsApp de "${lead.nombre}" (ej. 612345678):`, rawPhone || '');
+        if (!input) return;
+        rawPhone = input.trim();
+        phoneClean = normalizarTelefonoWA(rawPhone);
+        if (!phoneClean) {
+          alert('Teléfono no válido. Debe tener al menos 9 dígitos.');
+          return;
+        }
+        lead.telefono = rawPhone;
+        const modalPhoneEl = document.getElementById('modal-lead-phone');
+        if (modalPhoneEl && desdeModal) modalPhoneEl.value = rawPhone;
+      }
+
+      const texto = desdeModal
+        ? (document.getElementById('modal-pitch-text')?.value || lead.mensaje_dm || '')
+        : (lead.mensaje_dm || '');
+      const waUrl = `https://api.whatsapp.com/send?phone=${phoneClean}&text=${encodeURIComponent(texto)}`;
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
+
+      const estadoPrev = lead.estado || 'Sin Web';
+      if (['Sin Web', 'Tiene Web', 'Web Generada'].includes(estadoPrev)) {
+        try {
+          await fetch(`/leads/${lead.osm_id}/status`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ estado: 'WhatsApp Enviado', canal_contacto: 'WhatsApp', telefono: rawPhone })
+          });
+          await cargarLeads();
+          mostrarToast(`WhatsApp abierto y estado marcado como "WhatsApp Enviado"`);
+        } catch (err) {
+          console.error(err);
+        }
+      }
+    }
 
     function getDemoUrl(lead) {
       if (!lead) return '';
@@ -1404,6 +1551,16 @@
         const dot = document.getElementById('status-dot');
         const text = document.getElementById('status-text');
 
+        if (data.demos_base_url) {
+          GITHUB_PAGES_BASE = data.demos_base_url;
+        }
+        if (data.apify_configurado === false) {
+          const selFuente = document.getElementById('fuente-busqueda');
+          if (selFuente) {
+            selFuente.value = 'osm';
+            onCambioFuenteBusqueda();
+          }
+        }
         if (data.gemini_configurado) {
           dot.className = "w-2 h-2 rounded-full bg-emerald-400";
           text.className = "text-emerald-300 font-medium";
@@ -1659,7 +1816,7 @@
       const total = leadsBase.length;
       const altaPrioridad = leadsBase.filter(l => (l.instagram_url || l.instagram_handle) && !l.tiene_web && l.estado !== 'Tiene Web' && l.estado !== 'No Generar').length;
       const demos = leadsBase.filter(l => l.demo_slug).length;
-      const contactados = leadsBase.filter(l => ['DM Enviado', 'Email Enviado', 'Respuesta Recibida', 'Cerrado'].includes(l.estado)).length;
+      const contactados = leadsBase.filter(l => ['DM Enviado', 'WhatsApp Enviado', 'Email Enviado', 'Respuesta Recibida', 'Cerrado'].includes(l.estado)).length;
       
       let runningCount = 0;
       activeWebGenerations.forEach(job => {
@@ -1796,7 +1953,7 @@
       } else if (pestanaActual === 'demos') {
         list = list.filter(l => l.demo_slug);
       } else if (pestanaActual === 'contactados') {
-        list = list.filter(l => ['DM Enviado', 'Email Enviado', 'Respuesta Recibida', 'Cerrado'].includes(l.estado));
+        list = list.filter(l => ['DM Enviado', 'WhatsApp Enviado', 'Email Enviado', 'Respuesta Recibida', 'Cerrado'].includes(l.estado));
       }
 
       const filtroTexto = (document.getElementById('filtro-tabla')?.value || '').toLowerCase().trim();
@@ -1991,6 +2148,16 @@
             dot: "bg-amber-400 dark:bg-amber-400",
             pill: "bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20"
           },
+          "WhatsApp Enviado": {
+            label: "WA Enviado",
+            dot: "bg-emerald-500 dark:bg-emerald-400",
+            pill: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20"
+          },
+          "Email Enviado": {
+            label: "Email Enviado",
+            dot: "bg-indigo-400 dark:bg-indigo-400",
+            pill: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20"
+          },
           "Respuesta Recibida": {
             label: "Respondido",
             dot: "bg-sky-400 dark:bg-sky-400",
@@ -2033,6 +2200,8 @@
                 <option value="Tiene Web" ${estadoActual === "Tiene Web" ? "selected" : ""}>Ya Tiene Web</option>
                 <option value="Web Generada" ${estadoActual === "Web Generada" ? "selected" : ""}>Web Lista</option>
                 <option value="DM Enviado" ${estadoActual === "DM Enviado" ? "selected" : ""}>DM Enviado</option>
+                <option value="WhatsApp Enviado" ${estadoActual === "WhatsApp Enviado" ? "selected" : ""}>WhatsApp Enviado</option>
+                <option value="Email Enviado" ${estadoActual === "Email Enviado" ? "selected" : ""}>Email Enviado</option>
                 <option value="Respuesta Recibida" ${estadoActual === "Respuesta Recibida" ? "selected" : ""}>Respondido</option>
                 <option value="Cerrado" ${estadoActual === "Cerrado" ? "selected" : ""}>Cerrado</option>
                 <option value="No Generar" ${estadoActual === "No Generar" ? "selected" : ""}>No Generar</option>
@@ -2093,6 +2262,7 @@
                   <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                 </button>
               </div>
+              ${renderTrackingBadge(lead)}
             </div>
           `;
         } else {
@@ -2107,6 +2277,9 @@
         // Pitch Comercial
         const pitchBtn = lead.mensaje_dm ? `
           <div class="flex items-center justify-end space-x-1.5">
+            <button onclick="enviarWhatsAppLead('${lead.osm_id}')" class="px-2 py-1 rounded hairline-all bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 text-[11px] font-medium inline-flex items-center active:scale-95 transition" title="Enviar por WhatsApp (1 clic)">
+              💬 WA
+            </button>
             <button onclick="abrirModal('${lead.osm_id}')" class="px-2.5 py-1 rounded hairline-all bg-mac-card dark:bg-white/10 hover:bg-neutral-50 dark:hover:bg-white/15 text-mac-textPrimary text-[11px] font-medium inline-flex items-center space-x-1 active:scale-95 transition" title="Ver análisis y pitch">
               <span>Redactar</span>
               <svg class="w-3 h-3 text-mac-textSecondary" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
@@ -2125,13 +2298,14 @@
             <!-- Negocio & Categoría -->
             <td class="py-2.5 px-3">
               <div class="flex items-center space-x-2">
-                <div class="font-semibold text-mac-textPrimary text-xs leading-snug">${lead.nombre}</div>
+                <div class="font-semibold text-mac-textPrimary text-xs leading-snug">${escapeHtml(lead.nombre)}</div>
                 ${prioridadBadge}
               </div>
-              <div class="text-[11px] text-mac-textSecondary flex items-center space-x-2 mt-0.5">
-                <span class="px-1.5 py-0.2 rounded bg-black/5 dark:bg-white/5 font-mono text-[10px]">${lead.categoria || 'Comercio local'}</span>
-                ${lead.ciudad ? `<span class="text-[10.5px] text-mac-textTertiary font-mono">· ${lead.ciudad}</span>` : ''}
-                ${lead.telefono ? `<span class="font-mono text-mac-textSecondary text-[10.5px]">${lead.telefono}</span>` : ''}
+              <div class="text-[11px] text-mac-textSecondary flex items-center flex-wrap gap-1.5 mt-0.5">
+                <span class="px-1.5 py-0.2 rounded bg-black/5 dark:bg-white/5 font-mono text-[10px]">${escapeHtml(lead.categoria || 'Comercio local')}</span>
+                ${renderReviewsBadge(lead)}
+                ${lead.ciudad ? `<span class="text-[10.5px] text-mac-textTertiary font-mono">· ${escapeHtml(lead.ciudad)}</span>` : ''}
+                ${lead.telefono ? `<span class="font-mono text-mac-textSecondary text-[10.5px]">📞 ${escapeHtml(lead.telefono)}</span>` : ''}
               </div>
             </td>
             <!-- Presencia Online -->
@@ -2708,8 +2882,9 @@
 
       leads.forEach((l, idx) => {
         const est = l.estado || "Sin Web";
-        if (colMap[est]) {
-          colMap[est].items.push({ lead: l, originalIdx: idx });
+        const mappedEst = (est === "WhatsApp Enviado" || est === "Email Enviado") ? "DM Enviado" : est;
+        if (colMap[mappedEst]) {
+          colMap[mappedEst].items.push({ lead: l, originalIdx: idx });
         } else {
           colMap["Sin Web"].items.push({ lead: l, originalIdx: idx });
         }
@@ -2737,7 +2912,7 @@
               <span>⏰</span>
               <span>Pasaron ${Math.round(lead.horas_transcurridas || 48)}h: Toca Seguimiento.</span>
             </div>
-          ` : (lead.horas_transcurridas > 0 && lead.estado === "DM Enviado" ? `
+          ` : (lead.horas_transcurridas > 0 && ['DM Enviado', 'WhatsApp Enviado', 'Email Enviado'].includes(lead.estado) ? `
             <div class="text-[10px] text-mac-textTertiary font-mono">
               Enviado hace ${Math.round(lead.horas_transcurridas)}h
             </div>
@@ -2747,8 +2922,8 @@
             <div class="bg-mac-card p-2.5 rounded-md hairline-all shadow-subtle hover:shadow transition group space-y-2">
               <div class="flex items-start justify-between gap-1.5">
                 <div>
-                  <h4 class="font-semibold text-xs text-mac-textPrimary leading-snug">${lead.nombre}</h4>
-                  <span class="text-[10px] text-mac-textSecondary font-mono block">${lead.categoria || 'Comercio local'}</span>
+                  <h4 class="font-semibold text-xs text-mac-textPrimary leading-snug">${escapeHtml(lead.nombre)}</h4>
+                  <span class="text-[10px] text-mac-textSecondary font-mono block">${escapeHtml(lead.categoria || 'Comercio local')}</span>
                 </div>
                 ${lead.instagram_url ? `
                   <a href="${lead.instagram_url}" target="_blank" class="text-mac-accent hover:underline text-[10px] font-mono shrink-0" title="Ver Instagram">
@@ -2757,11 +2932,13 @@
                 ` : ''}
               </div>
 
-              <div class="text-[10px] text-mac-textTertiary font-mono">
-                ${lead.ciudad || 'Local'}${lead.codigo_postal ? ' · CP ' + lead.codigo_postal : ''}
+              <div class="text-[10px] text-mac-textTertiary font-mono flex items-center flex-wrap gap-1.5">
+                <span>${lead.ciudad || 'Local'}${lead.codigo_postal ? ' · CP ' + lead.codigo_postal : ''}</span>
+                ${renderReviewsBadge(lead)}
               </div>
 
               ${alertaBadge}
+              ${renderTrackingBadge(lead)}
 
               <div class="flex items-center justify-between pt-1.5 hairline-t text-[11px]">
                 ${isGenerating ? `
@@ -2785,9 +2962,14 @@
                   </button>
                 `)}
 
-                <button onclick="abrirModal('${lead.osm_id}')" class="px-2 py-0.5 rounded hairline-all bg-black hover:bg-neutral-800 text-white dark:bg-white/10 dark:hover:bg-white/15 dark:text-mac-textPrimary text-[10px] font-medium transition">
-                  Pitch DM
-                </button>
+                <div class="flex items-center gap-1">
+                  <button onclick="enviarWhatsAppLead('${lead.osm_id}')" class="px-1.5 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[10px] font-medium transition" title="Enviar por WhatsApp">
+                    💬
+                  </button>
+                  <button onclick="abrirModal('${lead.osm_id}')" class="px-2 py-0.5 rounded hairline-all bg-black hover:bg-neutral-800 text-white dark:bg-white/10 dark:hover:bg-white/15 dark:text-mac-textPrimary text-[10px] font-medium transition">
+                    Pitch DM
+                  </button>
+                </div>
               </div>
             </div>
           `;
@@ -2839,6 +3021,7 @@
     function actualizarBotonesEnfoqueModal(lead) {
       const btnSinWeb = document.getElementById('btn-enfoque-sinweb');
       const btnConWeb = document.getElementById('btn-enfoque-conweb');
+      const btnWaas = document.getElementById('btn-enfoque-waas');
       const badge = document.getElementById('modal-enfoque-badge');
       if (!btnSinWeb || !btnConWeb) return 'sin_web';
 
@@ -2854,13 +3037,9 @@
       const activeClass = "px-2.5 py-0.5 rounded-md segmented-active font-medium transition text-[11px]";
       const inactiveClass = "px-2.5 py-0.5 rounded-md text-mac-textSecondary hover:text-mac-textPrimary transition text-[11px]";
 
-      if (enfoque === 'con_web') {
-        btnConWeb.className = activeClass;
-        btnSinWeb.className = inactiveClass;
-      } else {
-        btnSinWeb.className = activeClass;
-        btnConWeb.className = inactiveClass;
-      }
+      btnSinWeb.className = enfoque === 'sin_web' ? activeClass : inactiveClass;
+      btnConWeb.className = enfoque === 'con_web' ? activeClass : inactiveClass;
+      if (btnWaas) btnWaas.className = enfoque === 'waas_mrr' ? activeClass : inactiveClass;
       if (badge) badge.className = "hidden";
       return enfoque;
     }
@@ -2870,52 +3049,34 @@
       if (!lead) return;
 
       const textarea = document.getElementById('modal-pitch-text');
-      const computedDemo = getDemoUrl(lead);
-      const linkTexto = computedDemo ? ` ${computedDemo}` : '';
-      const firma = "Un saludo,\nDaniel García | Diseño UX/UI & Desarrollo Frontend (Barcelona)\n🌐 https://dga-creative.netlify.app/";
-      const firmaSeg = "Un saludo cordial,\nDaniel García | Diseño UX/UI & Desarrollo Frontend (Barcelona)\n🌐 https://dga-creative.netlify.app/";
-
-      let nuevoDm = "";
-      let nuevoSeg = "";
-
-      if (nuevoEnfoque === 'con_web') {
-        const webUrl = lead.web_detectada || "vuestra web actual";
-        nuevoDm = `¡Hola equipo de ${lead.nombre}!\n\nSoy Daniel García. He visto vuestro trabajo y vuestra web actual (${webUrl}), y os he preparado una web demo interactiva con el contenido de vuestra propia página como propuesta de rediseño y modernización mobile-first:\n\n👉${linkTexto}\n*(Enlace 100% seguro para abrirlo en el navegador sin descargas ni registros)*.\n\n¿Qué os parece la propuesta? Si os encaja, podemos comentarlo 2 minutos sin compromiso.\n\n${firma}`;
-        nuevoSeg = `¡Hola de nuevo equipo de ${lead.nombre}!\n\nOs escribí hace un par de días con la web demo interactiva que preparé para vosotros con el contenido de vuestra página:${linkTexto}\n\nOs lo comparto de nuevo por si se os pasó y queréis revisarlo cómodamente desde el móvil.\n\n¿Tenéis 2 minutos esta semana para comentarlo sin compromiso?\n\n${firmaSeg}`;
-      } else {
-        if (lead.instagram_url) {
-          nuevoDm = `¡Hola equipo de ${lead.nombre}!\n\nSoy Daniel García. He visto vuestro trabajo en Instagram y os he preparado una web demo interactiva utilizando contenido de vuestro propio perfil, pensada para potenciar vuestra imagen y captar clientes desde el móvil:\n\n👉${linkTexto}\n*(Enlace 100% seguro para verlo en el navegador sin registros)*.\n\n¿Qué os parece la idea? Si os gusta, podemos comentarlo 2 minutos sin compromiso.\n\n${firma}`;
-        } else {
-          nuevoDm = `¡Hola equipo de ${lead.nombre}!\n\nSoy Daniel García. He visto vuestro trabajo y os he preparado una web demo interactiva adaptada a vuestro negocio para mostraros cómo potenciar vuestra presencia digital y captar clientes desde el móvil:\n\n👉${linkTexto}\n*(Enlace 100% seguro para verlo en el navegador sin registros)*.\n\n¿Qué os parece la idea? Si os gusta, podemos comentarlo 2 minutos sin compromiso.\n\n${firma}`;
-        }
-        nuevoSeg = `¡Hola de nuevo equipo de ${lead.nombre}!\n\nOs escribí hace un par de días con la web demo interactiva que preparé con contenido de vuestro perfil:${linkTexto}\n\nOs lo comparto de nuevo por si se os pasó y queréis revisarlo cómodamente desde el móvil.\n\n¿Tenéis 2 minutos esta semana para comentarlo sin compromiso?\n\n${firmaSeg}`;
-      }
-
-      lead.enfoque_pitch = nuevoEnfoque;
-      lead.mensaje_dm = nuevoDm;
-      lead.mensaje_seguimiento = nuevoSeg;
-
-      if (tabPitchPaso === 1) {
-        textarea.value = nuevoDm;
-      } else {
-        textarea.value = nuevoSeg;
-      }
-
-      actualizarBotonesEnfoqueModal(lead);
-
       try {
-        await fetch(`/leads/${lead.osm_id}/pitch`, {
+        const res = await fetch(`/leads/${lead.osm_id}/cambiar-enfoque-pitch`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            mensaje_dm: nuevoDm,
-            mensaje_seguimiento: nuevoSeg,
-            enfoque_pitch: nuevoEnfoque
+            enfoque: nuevoEnfoque,
+            descartar_web: false,
+            regenerar_ia: false
           })
         });
-        mostrarToast(`Enfoque cambiado a: ${nuevoEnfoque === 'con_web' ? 'Con Web (Rediseño)' : 'Sin Web (Primera Web)'}`);
+        const data = await res.json();
+        if (res.ok && data.lead) {
+          todosLosLeads[leadSeleccionadoIdx] = data.lead;
+          const updated = data.lead;
+          textarea.value = tabPitchPaso === 1 ? (updated.mensaje_dm || '') : (updated.mensaje_seguimiento || '');
+          actualizarBotonesEnfoqueModal(updated);
+          const labels = {
+            sin_web: 'Sin Web (Primera Web)',
+            con_web: 'Con Web (Rediseño)',
+            waas_mrr: 'Pack Mensual Todo Incluido (WaaS)'
+          };
+          mostrarToast(`Enfoque cambiado a: ${labels[nuevoEnfoque] || nuevoEnfoque}`);
+        } else {
+          mostrarToast(data.detail || 'Error al cambiar enfoque', true);
+        }
       } catch (err) {
         console.error(err);
+        mostrarToast('Error de conexión al cambiar enfoque', true);
       }
     }
 
@@ -3016,10 +3177,12 @@
       if (!lead) return;
 
       const textoActual = document.getElementById('modal-pitch-text').value;
+      const phoneVal = document.getElementById('modal-lead-phone')?.value;
       const payload = {
         mensaje_dm: tabPitchPaso === 1 ? textoActual : (lead.mensaje_dm || ""),
         mensaje_seguimiento: tabPitchPaso === 2 ? textoActual : (lead.mensaje_seguimiento || ""),
-        enfoque_pitch: lead.enfoque_pitch || undefined
+        enfoque_pitch: lead.enfoque_pitch || undefined,
+        telefono: phoneVal !== undefined ? phoneVal.trim() : undefined
       };
 
       try {
@@ -3128,6 +3291,8 @@
 
       document.getElementById('modal-title').innerText = lead.nombre;
       document.getElementById('modal-razon').innerText = lead.gemini_razon || 'Perfil coincidente y verificado por Gemini.';
+      const phoneInput = document.getElementById('modal-lead-phone');
+      if (phoneInput) phoneInput.value = lead.telefono || '';
       document.getElementById('modal-lead-email').value = lead.email || '';
       document.getElementById('modal-lead-subject').value = `Propuesta web interactiva para ${lead.nombre}`;
       
@@ -3214,6 +3379,10 @@
             demoExtraccionEl.innerText = '';
           }
         }
+        const demoTrackingEl = document.getElementById('modal-demo-tracking');
+        if (demoTrackingEl) {
+          demoTrackingEl.innerHTML = renderTrackingBadge(lead);
+        }
 
         demoBox.classList.remove('hidden');
       } else {
@@ -3293,23 +3462,20 @@
         return;
       }
       
-      // Extraer slug limpio y construir URL pública oficial de GitHub Pages
-      let slug = "";
-      if (url.includes('/instaleads/')) {
-        slug = url.split('/instaleads/')[1].split('/')[0].split('?')[0];
-      } else if (url.includes('/demos/')) {
-        slug = url.split('/demos/')[1].split('/')[0].split('?')[0];
-      } else if (!url.startsWith('http')) {
-        slug = url.replace(/^\//, '').split('/')[0].split('?')[0];
+      let finalUrl = "";
+      if (url.startsWith('http://') || url.startsWith('https://')) {
+        finalUrl = url;
       } else {
-        try {
-          const u = new URL(url);
-          const parts = u.pathname.split('/').filter(Boolean);
-          slug = parts[parts.length - 1] || "";
-        } catch(e) {}
+        let slug = "";
+        if (url.includes('/instaleads/')) {
+          slug = url.split('/instaleads/')[1].split('/')[0].split('?')[0];
+        } else if (url.includes('/demos/')) {
+          slug = url.split('/demos/')[1].split('/')[0].split('?')[0];
+        } else {
+          slug = url.replace(/^\//, '').split('/')[0].split('?')[0];
+        }
+        finalUrl = slug ? `${GITHUB_PAGES_BASE}/${slug}/` : url;
       }
-
-      let finalUrl = slug ? `${GITHUB_PAGES_BASE}/${slug}/` : url;
       if (!finalUrl.includes('?') && !finalUrl.endsWith('/') && !finalUrl.endsWith('.html')) {
         finalUrl += '/';
       }
@@ -3385,7 +3551,7 @@
       if (iframe && urlActualSimulador) {
         const sep = urlActualSimulador.includes('?') ? '&' : '?';
         iframe.src = urlActualSimulador + sep + 'sim=iphone&_t=' + Date.now();
-        mostrarToast('Recargando URL pública (GitHub Pages)...');
+        mostrarToast('Recargando URL pública (Cloudflare Pages)...');
       }
     }
 
@@ -3695,11 +3861,17 @@
       progressSub.innerText = "Paso 1/4";
 
       try {
+        const fuenteSel = document.getElementById('fuente-busqueda')?.value || 'auto';
+        const minRevSel = fuenteSel === 'osm'
+          ? 0
+          : parseInt(document.getElementById('min-reviews')?.value || '0', 10);
         const payload = {
           categoria: categoria,
           localidad: modoBusquedaActual === 'localidad' ? localidad : '',
           provincia: modoBusquedaActual === 'localidad' ? provincia : '',
-          codigo_postal: modoBusquedaActual === 'cp' ? cp : ''
+          codigo_postal: modoBusquedaActual === 'cp' ? cp : '',
+          fuente: fuenteSel,
+          min_reviews: isNaN(minRevSel) ? 0 : minRevSel
         };
 
         const res = await fetch('/scan-stream', {
@@ -3865,16 +4037,16 @@
           <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
           <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
         </svg>
-        <span>Publicando en GitHub...</span>
+        <span>Publicando en Cloudflare...</span>
       `;
 
       try {
         const res = await fetch('/deploy-github-pages', { method: 'POST' });
         const data = await res.json();
         if (res.ok) {
-          mostrarToast('🎉 ¡Demos publicadas con éxito en GitHub Pages!');
+          mostrarToast('🎉 ¡Demos publicadas con éxito en Cloudflare Pages!');
           await cargarLeads();
-          alert(`✅ ¡Demos desplegadas con éxito en GitHub Pages!\n\n🌐 Portafolio público:\n${data.github_pages_url}\n\nTodos los enlaces a maquetas y mensajes de prospección se han actualizado automáticamente a las URLs públicas.`);
+          alert(`✅ ¡Demos desplegadas con éxito en Cloudflare Pages!\n\n🌐 URL base:\n${data.github_pages_url}\n\nTodos los enlaces a maquetas y mensajes de prospección se han actualizado automáticamente.`);
         } else {
           alert(`⚠️ No se pudo desplegar:\n\n${data.detail || 'Error desconocido'}`);
         }

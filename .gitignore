@@ -27,3 +27,12 @@ Desktop.ini
 # Demos locales (almacenadas directamente en rama gh-pages)
 demos/
 
+# Datos CRM privados y memoria local (contienen PII de leads)
+data/
+
+# Cloudflare Worker local artifacts
+.wrangler/
+tracking-worker/node_modules/
+tracking-worker/.wrangler/
+
+

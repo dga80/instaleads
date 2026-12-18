@@ -6,6 +6,13 @@
   <title>{{ negocio.nombre }} | Estudio de Tatuajes & Piercing en {{ negocio.ciudad }}</title>
   <meta name="description" content="{{ web.subtitulo or (negocio.nombre ~ ' en ' ~ negocio.ciudad ~ '. Estudio profesional de tatuajes: fine line, micro-realismo, blackwork y piercing con tintas homologadas UE y máxima asepsia.') }}"/>
   
+  <meta name="robots" content="noindex, nofollow"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:title" content="{{ negocio.nombre }} | Estudio de Tatuajes & Piercing en {{ negocio.ciudad }}"/>
+  <meta property="og:description" content="{{ web.subtitulo or (negocio.nombre ~ ' en ' ~ negocio.ciudad ~ '. Estudio profesional de tatuajes: fine line, micro-realismo, blackwork y piercing.') }}"/>
+  {% if negocio.demo_public_url %}<meta property="og:url" content="{{ negocio.demo_public_url }}"/>{% endif %}
+  {% if negocio.og_image_url %}<meta property="og:image" content="{{ negocio.og_image_url }}"/>{% endif %}
+
   <!-- Favicon -->
   <link rel="icon" type="image/jpeg" href="{{ ig.avatar_url or ig.avatar or 'https://images.unsplash.com/photo-1598371839696-5c5bb00bdc28?w=96&q=80' }}"/>
   
@@ -917,7 +924,7 @@
     e.preventDefault();
     var nombre = document.getElementById('ticket-nombre').value.trim();
     var idea = document.getElementById('ticket-idea').value.trim();
-    var baseWa = "{{ negocio.whatsapp_url or '' }}";
+    var baseWa = {{ (negocio.whatsapp_url or '') | tojson }};
     
     var msg = "¡Hola! Mi nombre es " + (nombre || "un cliente") + ". Os contacto desde vuestra web porque me gustaría consultar presupuesto para esta idea de tatuaje: " + idea;
     
@@ -935,5 +942,6 @@
   }
 </script>
 
+{% include '_proposal_cta_and_tracking.html' %}
 </body>
 </html>

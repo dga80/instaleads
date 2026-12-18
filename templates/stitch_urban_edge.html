@@ -6,6 +6,13 @@
   <title>{{ negocio.nombre }} | {{ negocio.categoria_clean or 'Servicios Profesionales' }} en {{ negocio.ciudad }}</title>
   <meta name="description" content="{{ web.subtitulo or (negocio.nombre ~ ' en ' ~ negocio.ciudad ~ '. Cita previa, tarifas y atención personalizada.') }}"/>
   
+  <meta name="robots" content="noindex, nofollow"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:title" content="{{ negocio.nombre }} | {{ negocio.categoria_clean or 'Servicios Profesionales' }} en {{ negocio.ciudad }}"/>
+  <meta property="og:description" content="{{ web.subtitulo or (negocio.nombre ~ ' en ' ~ negocio.ciudad ~ '. Cita previa, tarifas y atención personalizada.') }}"/>
+  {% if negocio.demo_public_url %}<meta property="og:url" content="{{ negocio.demo_public_url }}"/>{% endif %}
+  {% if negocio.og_image_url %}<meta property="og:image" content="{{ negocio.og_image_url }}"/>{% endif %}
+
   <!-- Favicon -->
   <link rel="icon" type="image/jpeg" href="{{ ig.avatar_url or ig.avatar or 'https://images.unsplash.com/photo-1558981806-ec527fa84c39?w=96&q=80' }}"/>
   
@@ -994,8 +1001,8 @@
       if (timeEl) timeEl.innerText = packTime;
 
       if (btnEl) {
-        const text = encodeURIComponent(`¡Hola {{ negocio.nombre }}! Me gustaría pedir cita para mi ${vehicleName} con el pack: ${packName} (${finalPrice}€). ¿Qué disponibilidad tenéis?`);
-        const baseUrl = "{{ negocio.whatsapp_url or '#contacto' }}".split('?')[0];
+        const text = encodeURIComponent(`¡Hola ${ {{ (negocio.nombre or '') | tojson }} }! Me gustaría pedir cita para mi ${vehicleName} con el pack: ${packName} (${finalPrice}€). ¿Qué disponibilidad tenéis?`);
+        const baseUrl = {{ (negocio.whatsapp_url or '#contacto') | tojson }}.split('?')[0];
         if (baseUrl.includes('whatsapp.com')) {
           btnEl.href = `${baseUrl}?text=${text}`;
         }
@@ -1044,8 +1051,8 @@
     const vehicle = document.getElementById('form-vehicle').value || 'Mi vehículo';
     const service = document.getElementById('form-service').value;
 
-    const message = encodeURIComponent(`¡Hola {{ negocio.nombre }}! Mi nombre es ${name}. Me gustaría consultar cita para ${vehicle} (Servicio: ${service}). ¿Cuándo podríais atenderme?`);
-    const waUrl = "{{ negocio.whatsapp_url or '#contacto' }}".split('?')[0];
+    const message = encodeURIComponent(`¡Hola ${ {{ (negocio.nombre or '') | tojson }} }! Mi nombre es ${name}. Me gustaría consultar cita para ${vehicle} (Servicio: ${service}). ¿Cuándo podríais atenderme?`);
+    const waUrl = {{ (negocio.whatsapp_url or '#contacto') | tojson }}.split('?')[0];
 
     if (waUrl.includes('whatsapp.com')) {
       window.open(`${waUrl}?text=${message}`, '_blank');
@@ -1055,5 +1062,6 @@
   }
 </script>
 
+{% include '_proposal_cta_and_tracking.html' %}
 </body>
 </html>

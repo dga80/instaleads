@@ -6,6 +6,13 @@
   <title>{{ negocio.nombre }} | Salón de Peluquería de Autor & Estética en {{ negocio.ciudad }}</title>
   <meta name="description" content="{{ web.subtitulo or (negocio.nombre ~ ' en ' ~ negocio.ciudad ~ '. Salón de alta peluquería, corte de autor, balayage, colorimetría avanzada, tratamientos capilares y estética exclusiva.') }}"/>
   
+  <meta name="robots" content="noindex, nofollow"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:title" content="{{ negocio.nombre }} | Salón de Peluquería de Autor & Estética en {{ negocio.ciudad }}"/>
+  <meta property="og:description" content="{{ web.subtitulo or (negocio.nombre ~ ' en ' ~ negocio.ciudad ~ '. Salón de alta peluquería, corte de autor, balayage y tratamientos capilares.') }}"/>
+  {% if negocio.demo_public_url %}<meta property="og:url" content="{{ negocio.demo_public_url }}"/>{% endif %}
+  {% if negocio.og_image_url %}<meta property="og:image" content="{{ negocio.og_image_url }}"/>{% endif %}
+
   <!-- Favicon -->
   <link rel="icon" type="image/jpeg" href="{{ ig.avatar_url or ig.avatar or 'https://images.unsplash.com/photo-1560066984-138dadb4c035?w=96&q=80' }}"/>
   
@@ -1177,7 +1184,7 @@
     const hora = document.getElementById('res-hora').value;
     const notas = document.getElementById('res-notas').value.trim();
 
-    let texto = `¡Hola equipo de {{ negocio.nombre }}! 👋\n\n`;
+    let texto = `¡Hola equipo de ${ {{ (negocio.nombre or '') | tojson }} }! 👋\n\n`;
     texto += `Deseo solicitar una cita en vuestro salón:\n`;
     texto += `• Nombre: ${nombre}\n`;
     texto += `• Teléfono: ${tel}\n`;
@@ -1188,11 +1195,12 @@
     if (notas) texto += `• Notas/Consulta: ${notas}\n`;
     texto += `\n¿Tenéis disponibilidad en esa franja? ¡Muchas gracias!`;
 
-    const phoneNum = "{{ negocio.telefono | replace(' ', '') | replace('+', '') | replace('-', '') if negocio.telefono else '34600000000' }}";
+    const phoneNum = {{ (negocio.telefono | replace(' ', '') | replace('+', '') | replace('-', '') if negocio.telefono else '34600000000') | tojson }};
     const waUrl = `https://api.whatsapp.com/send?phone=${phoneNum}&text=${encodeURIComponent(texto)}`;
     window.open(waUrl, '_blank');
   }
 </script>
 
+{% include '_proposal_cta_and_tracking.html' %}
 </body>
 </html>

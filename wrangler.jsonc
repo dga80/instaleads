@@ -1,0 +1,12 @@
+{
+  "name": "instaleads-demos",
+  "pages_build_output_dir": "./demos",
+  "compatibility_date": "2026-12-18",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "instaleads-tracking-db",
+      "database_id": "a9b4076b-cb97-4cf3-887e-8f55517c7fa0"
+    }
+  ]
+}

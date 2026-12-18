@@ -1,3 +1,5 @@
+import hashlib
+import html
 import os
 import shutil
 import asyncio
@@ -17,13 +19,20 @@ from email.mime.multipart import MIMEMultipart
 import requests
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse, FileResponse
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse, FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
 from web_generator import generar_web_comercio, slugify
 from instagram_extractor import extraer_sitio_web_perfil
+from storage_sqlite import (
+    init_db,
+    leer_leads_db,
+    guardar_leads_db,
+    leer_campanas_db,
+    guardar_campanas_db,
+)
 
 # Cargar variables de entorno desde .env
 load_dotenv()
@@ -62,13 +71,7 @@ leads_lock = threading.RLock()
 campaigns_lock = threading.RLock()
 agent_memory_lock = threading.RLock()
 
-if not LEADS_FILE.exists():
-    with open(LEADS_FILE, "w", encoding="utf-8") as f:
-        json.dump([], f)
-
-if not CAMPAIGNS_FILE.exists():
-    with open(CAMPAIGNS_FILE, "w", encoding="utf-8") as f:
-        json.dump([], f)
+init_db()
 
 if not AGENT_MEMORY_FILE.exists():
     with open(AGENT_MEMORY_FILE, "w", encoding="utf-8") as f:
@@ -88,23 +91,145 @@ templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 ghpages_lock = threading.RLock()
 
+def obtener_base_demos_publica() -> str:
+    """Devuelve la URL base pública en Cloudflare Pages para las demos."""
+    return os.getenv("CLOUDFLARE_PAGES_BASE_URL", "https://instaleads-demos.pages.dev").rstrip("/")
+
+
 def obtener_base_github_pages() -> str:
-    """Detecta la URL base pública de GitHub Pages para este repositorio."""
-    try:
-        remote_proc = subprocess.run(
-            ["git", "remote", "get-url", "origin"],
+    """Alias de compatibilidad: apunta a la URL pública de Cloudflare Pages."""
+    return obtener_base_demos_publica()
+
+
+def sincronizar_cloudflare_pages(
+    slug: Optional[str] = None,
+    html_content: Optional[str] = None,
+    accion: str = "guardar"
+) -> Dict[str, Any]:
+    """
+    Sincroniza la carpeta local 'demos/' (ignorada en Git) y la despliega en Cloudflare Pages
+    usando Wrangler, sin inflar el repositorio Git ni mezclar con proyectos de clientes.
+    """
+    cf_base = obtener_base_demos_publica()
+    cf_project = os.getenv("CLOUDFLARE_PAGES_PROJECT", "instaleads-demos").strip() or "instaleads-demos"
+    demos_dir = BASE_DIR / "demos"
+    demos_dir.mkdir(parents=True, exist_ok=True)
+
+    with ghpages_lock:
+        if accion == "guardar" and slug and html_content:
+            demo_folder = demos_dir / slug
+            demo_folder.mkdir(parents=True, exist_ok=True)
+            (demo_folder / "index.html").write_text(html_content, encoding="utf-8")
+        elif accion == "borrar" and slug:
+            demo_folder = demos_dir / slug
+            if demo_folder.exists():
+                shutil.rmtree(demo_folder)
+        elif accion == "cleanup_all":
+            for item in list(demos_dir.iterdir()):
+                if item.is_dir() and not item.name.startswith("."):
+                    shutil.rmtree(item)
+
+        # Cabeceras de seguridad/privacidad para Cloudflare Pages (evita indexación en buscadores)
+        (demos_dir / "_headers").write_text(
+            "/*\n  X-Robots-Tag: noindex, nofollow\n",
+            encoding="utf-8"
+        )
+
+        # Desplegar Worker same-origin (/_api/*) + _routes.json para telemetría en D1
+        worker_src = BASE_DIR / "tracking-worker" / "src" / "index.js"
+        if worker_src.exists():
+            (demos_dir / "_worker.js").write_text(
+                worker_src.read_text(encoding="utf-8"),
+                encoding="utf-8"
+            )
+            (demos_dir / "_routes.json").write_text(
+                json.dumps({"version": 1, "include": ["/_api/*"], "exclude": []}, indent=2),
+                encoding="utf-8"
+            )
+
+        # Raíz privada con noindex (no expone el listado completo de leads a terceros/competencia)
+        (demos_dir / "index.html").write_text("""<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Demos Interactivas</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0b0f19; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 24px; text-align: center; }
+    .box { max-width: 440px; background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 32px; }
+    h1 { font-size: 20px; margin: 0 0 8px; }
+    p { font-size: 14px; color: #94a3b8; margin: 0; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>Entorno de Previsualización Privado</h1>
+    <p>Accede mediante el enlace directo proporcionado para tu negocio.</p>
+  </div>
+</body>
+</html>""", encoding="utf-8")
+
+        (demos_dir / "404.html").write_text("""<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Demo no disponible</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0b0f19; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 24px; text-align: center; }
+    .box { max-width: 440px; background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 32px; }
+    h1 { font-size: 20px; margin: 0 0 8px; }
+    p { font-size: 14px; color: #94a3b8; margin: 0; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>Previsualización no encontrada</h1>
+    <p>Esta demo ya no está activa o la URL es incorrecta.</p>
+  </div>
+</body>
+</html>""", encoding="utf-8")
+
+        # Desplegar a Cloudflare Pages con Wrangler
+        env_cf = os.environ.copy()
+        cf_token = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
+        cf_account = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+        if cf_token and "tu_" not in cf_token:
+            env_cf["CLOUDFLARE_API_TOKEN"] = cf_token
+        if cf_account and "tu_" not in cf_account:
+            env_cf["CLOUDFLARE_ACCOUNT_ID"] = cf_account
+
+        proc = subprocess.run(
+            [
+                "npx", "--yes", "wrangler", "pages", "deploy", str(demos_dir),
+                "--project-name", cf_project,
+                "--branch", "main",
+                "--commit-dirty=true",
+            ],
             cwd=str(BASE_DIR),
+            env=env_cf,
             capture_output=True,
             text=True,
-            check=True
+            timeout=120,
         )
-        remote_url = remote_proc.stdout.strip()
-        m = re.search(r"github\.com[:/]([^/]+)/([^/.]+)(?:\.git)?", remote_url)
-        if m:
-            return f"https://{m.group(1)}.github.io/{m.group(2)}".rstrip("/")
-    except Exception:
-        pass
-    return os.getenv("GITHUB_PAGES_BASE_URL", "https://dga80.github.io/instaleads").rstrip("/")
+        if proc.returncode != 0:
+            err_msg = (proc.stderr or proc.stdout or "Error desconocido en Wrangler").strip()
+            raise RuntimeError(f"Error desplegando en Cloudflare Pages: {err_msg}")
+
+        demos_presentes = [
+            d.name for d in sorted(demos_dir.iterdir())
+            if d.is_dir() and (d / "index.html").exists() and not d.name.startswith(".")
+        ]
+
+        return {
+            "status": "ok",
+            "gh_pages_base": cf_base,
+            "cf_pages_base": cf_base,
+            "demo_url": f"{cf_base}/{slug}/" if slug else cf_base,
+            "total_demos": len(demos_presentes),
+        }
 
 
 def sincronizar_gh_pages(
@@ -112,172 +237,8 @@ def sincronizar_gh_pages(
     html_content: Optional[str] = None,
     accion: str = "guardar"
 ) -> Dict[str, Any]:
-    """
-    Sincroniza directamente la rama 'gh-pages' en GitHub usando un worktree temporal aislado en /tmp.
-    - No deja archivos ni carpetas en el espacio de trabajo local (0 MB ocupados en local).
-    - Publica o elimina instantáneamente en https://dga80.github.io/instaleads/{slug}/
-    - Actualiza el showcase index.html en la raíz de gh-pages.
-    """
-    gh_pages_base = obtener_base_github_pages()
-    tmp_worktree = Path(f"/tmp/instaleads_ghpages_{os.getpid()}_{int(time.time()*1000)}")
-
-    with ghpages_lock:
-        try:
-            # 1. Asegurar fetch de la rama gh-pages
-            subprocess.run(
-                ["git", "fetch", "origin", "gh-pages"],
-                cwd=str(BASE_DIR),
-                check=True,
-                capture_output=True,
-                text=True
-            )
-
-            # 2. Crear worktree temporal
-            subprocess.run(
-                ["git", "worktree", "add", str(tmp_worktree), "origin/gh-pages"],
-                cwd=str(BASE_DIR),
-                check=True,
-                capture_output=True,
-                text=True
-            )
-
-            # 3. Aplicar acción solicitada
-            if accion == "guardar" and slug and html_content:
-                demo_folder = tmp_worktree / slug
-                demo_folder.mkdir(parents=True, exist_ok=True)
-                (demo_folder / "index.html").write_text(html_content, encoding="utf-8")
-                local_demo_images = BASE_DIR / "demos" / slug / "images"
-                if local_demo_images.exists():
-                    target_images = demo_folder / "images"
-                    if target_images.exists():
-                        shutil.rmtree(target_images)
-                    shutil.copytree(local_demo_images, target_images)
-                commit_msg = f"feat(demo): publicar demo {slug} en GitHub Pages"
-            elif accion == "borrar" and slug:
-                demo_folder = tmp_worktree / slug
-                if demo_folder.exists():
-                    shutil.rmtree(demo_folder)
-                commit_msg = f"chore(demo): eliminar demo {slug} de GitHub Pages"
-            elif accion == "cleanup_all":
-                for item in list(tmp_worktree.iterdir()):
-                    if item.is_dir() and not item.name.startswith("."):
-                        shutil.rmtree(item)
-                commit_msg = "chore(demos): limpiar todas las demos de GitHub Pages"
-            else:
-                commit_msg = "chore(demos): sincronizar índice showcase de GitHub Pages"
-
-            # 4. Asegurar .nojekyll y página 404 inteligente para amortiguar la latencia de CDN
-            (tmp_worktree / ".nojekyll").touch()
-            (tmp_worktree / "404.html").write_text("""<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Desplegando Web Demo...</title>
-  <meta http-equiv="refresh" content="5">
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0b0f19; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box; }
-    .card { background: #1e293b; border: 1px solid #334155; border-radius: 20px; padding: 36px 28px; max-width: 440px; text-align: center; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); }
-    .loader { width: 44px; height: 44px; border: 4px solid #38bdf8; border-top-color: transparent; border-radius: 50%; animation: spin 0.9s linear infinite; margin: 0 auto 20px; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    h2 { font-size: 20px; font-weight: 700; margin: 0 0 10px; color: #f8fafc; }
-    p { font-size: 13.5px; color: #94a3b8; line-height: 1.5; margin: 0 0 20px; }
-    .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 999px; font-size: 11.5px; color: #38bdf8; font-weight: 600; margin-bottom: 16px; }
-    .btn { display: inline-block; background: linear-gradient(135deg, #38bdf8, #818cf8); color: #0b0f19; font-weight: 700; font-size: 13px; text-decoration: none; padding: 10px 22px; border-radius: 10px; cursor: pointer; border: none; transition: opacity 0.2s; }
-    .btn:hover { opacity: 0.9; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <div class="loader"></div>
-    <div class="badge">⚡ GitHub Pages CDN</div>
-    <h2>Propagando tu Web Demo</h2>
-    <p>La web ya ha sido generada y enviada a los servidores de GitHub. Durante los primeros 15-30 segundos el CDN está distribuyendo la página por todo el mundo.<br><br>Esta pestaña <strong>se recargará automáticamente</strong> en unos segundos...</p>
-    <button class="btn" onclick="location.reload()">Recargar ahora</button>
-  </div>
-</body>
-</html>""", encoding="utf-8")
-
-            # 5. Generar index.html centralizado para Showcase en GitHub Pages
-            leads = leer_leads_guardados()
-            leads_dict = {l.get("demo_slug"): l for l in leads if l.get("demo_slug")}
-            
-            # Encontrar todas las carpetas con index.html presentes en el worktree
-            demos_presentes = []
-            for item in sorted(tmp_worktree.iterdir(), key=lambda x: x.name):
-                if item.is_dir() and (item / "index.html").exists() and not item.name.startswith("."):
-                    lead_info = leads_dict.get(item.name, {})
-                    demos_presentes.append({
-                        "slug": item.name,
-                        "nombre": lead_info.get("nombre", item.name.replace("-", " ").title()),
-                        "categoria": lead_info.get("categoria", ""),
-                        "ciudad": lead_info.get("ciudad", "")
-                    })
-
-            items_html = ""
-            for dp in demos_presentes:
-                items_html += f"""
-        <li style="margin-bottom: 12px; padding: 16px; background: #1e293b; border-radius: 12px; border: 1px solid #334155; display: flex; justify-content: space-between; align-items: center;">
-          <div>
-            <div style="font-weight: bold; font-size: 16px; color: #f8fafc;">{dp['nombre']}</div>
-            <div style="color: #94a3b8; font-size: 13px; margin-top: 2px;">{dp['categoria']} {('· ' + dp['ciudad']) if dp['ciudad'] else ''}</div>
-          </div>
-          <a href="./{dp['slug']}/" style="background: linear-gradient(135deg, #ec4899, #8b5cf6); color: #ffffff; text-decoration: none; padding: 8px 16px; border-radius: 8px; font-weight: 600; font-size: 13px;">Ver Demo &rarr;</a>
-        </li>"""
-
-            index_html = f"""<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>InstaLeads Demos Showcase</title>
-  <style>
-    body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0b0f19; color: #f8fafc; padding: 40px 16px; margin: 0; }}
-    .container {{ max-width: 620px; margin: 0 auto; }}
-    ul {{ list-style: none; padding: 0; margin-top: 24px; }}
-  </style>
-</head>
-<body>
-  <div class="container">
-    <h1 style="font-size: 26px; margin-bottom: 6px; font-weight: 800;">🚀 Portafolio de Webs Demo</h1>
-    <p style="color: #94a3b8; font-size: 14px; margin-top: 0;">Sitios web interactivos diseñados para comercios locales por nuestro equipo.</p>
-    <ul>{items_html or '<li style="color: #64748b; padding: 16px;">No hay comercios generados aún.</li>'}</ul>
-  </div>
-</body>
-</html>"""
-            with open(tmp_worktree / "index.html", "w", encoding="utf-8") as f:
-                f.write(index_html)
-
-            # 6. Commit y push a origin gh-pages
-            subprocess.run(["git", "add", "."], cwd=str(tmp_worktree), check=True, capture_output=True, text=True)
-            diff_proc = subprocess.run(["git", "diff-index", "--quiet", "HEAD", "--"], cwd=str(tmp_worktree))
-            if diff_proc.returncode != 0:
-                subprocess.run(
-                    ["git", "commit", "-m", commit_msg],
-                    cwd=str(tmp_worktree),
-                    check=True,
-                    capture_output=True,
-                    text=True
-                )
-                subprocess.run(
-                    ["git", "push", "origin", "HEAD:gh-pages"],
-                    cwd=str(tmp_worktree),
-                    check=True,
-                    capture_output=True,
-                    text=True
-                )
-
-            return {
-                "status": "ok",
-                "gh_pages_base": gh_pages_base,
-                "demo_url": f"{gh_pages_base}/{slug}/" if slug else gh_pages_base,
-                "total_demos": len(demos_presentes)
-            }
-
-        finally:
-            if tmp_worktree.exists():
-                subprocess.run(["git", "worktree", "remove", "--force", str(tmp_worktree)], cwd=str(BASE_DIR), capture_output=True)
-                shutil.rmtree(tmp_worktree, ignore_errors=True)
+    """Alias de compatibilidad: redirige la sincronización a Cloudflare Pages."""
+    return sincronizar_cloudflare_pages(slug=slug, html_content=html_content, accion=accion)
 
 
 @app.get("/demos/{slug:path}")
@@ -285,11 +246,10 @@ def redirect_demos_route(slug: str):
     """
     Redirige directamente a la URL pública oficial en GitHub Pages (sin archivos en local).
     """
-    clean = slug.strip("/")
+    clean = urllib.parse.quote(slug.strip("/"), safe="/-_")
     base = obtener_base_github_pages()
-    if clean:
-        return HTMLResponse(content=f'<script>window.location.href="{base}/{clean}/";</script>')
-    return HTMLResponse(content=f'<script>window.location.href="{base}/";</script>')
+    target_url = f"{base}/{clean}/" if clean else f"{base}/"
+    return RedirectResponse(url=target_url, status_code=307)
 
 
 # Servicio centralizado de Gemini con auto-desescalado en cascada
@@ -345,7 +305,7 @@ def enviar_email_propuesta(destinatario: str, asunto: str, cuerpo_texto: str) ->
 <html>
 <body style="margin: 0; padding: 24px; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b;">
   <div style="max-width: 580px; margin: 0 auto; background: #ffffff; border-radius: 12px; padding: 28px; border: 1px solid #e2e8f0; box-shadow: 0 2px 4px rgba(0,0,0,0.04);">
-    <div style="font-size: 15px; line-height: 1.6; white-space: pre-line; color: #334155;">{cuerpo_texto}</div>
+    <div style="font-size: 15px; line-height: 1.6; white-space: pre-line; color: #334155;">{html.escape(cuerpo_texto)}</div>
     <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 24px 0;" />
     <p style="font-size: 12px; color: #64748b; margin: 0;">
       📍 Enviado por un equipo local de diseño web en Barcelona / Cataluña.<br>
@@ -575,42 +535,38 @@ def actualizar_memoria_agente(categoria: str, osm_tag: dict, localidad: str, tot
 
 def sugerir_nichos_outlier(localidad: str = "", provincia: str = "") -> List[Dict[str, Any]]:
     """
-    El Agente Gemini analiza la ubicación y su memoria para sugerir nichos no convencionales
-    u outliers (luthier, surf shaping, escape rooms, cerámica, adiestramiento, podcasts, etc.)
-    con alta probabilidad de encontrar negocios locales con Instagram pero sin web propia.
+    El Agente Gemini sugiere verticales locales de ALTO TICKET y alta recurrencia (LTV elevado)
+    capaces de pagar Setup + cuota mensual (WaaS) y con fuerte necesidad de captación local.
     """
     cliente = obtener_cliente_gemini()
     loc_texto = f"{localidad}, {provincia}".strip(", ") if (localidad or provincia) else "España"
     
     if cliente:
         prompt = f"""
-Actúa como un estratega de prospección B2B y cazador de nichos comerciales no tradicionales para {loc_texto}.
-Propón exactamente 6 nichos o comercios "outliers" (atípicos, artesanales, de autor, técnicos o poco convencionales) que suelen tener gran reputación y clientes pero muchas veces carecen de página web moderna o dependen únicamente de Instagram/boca a boca.
+Actúa como estratega B2B de venta de servicios web llave en mano (Setup + cuota mensual recurrente WaaS) en {loc_texto}.
+Propón exactamente 6 nichos locales de TICKET ALTO y alto valor por cliente (LTV > 300 € por cliente) que facturen bien, tengan clientela recurrente y a menudo tengan webs anticuadas o dependan solo de Instagram / Google Maps / boca a boca.
 
-Ejemplos de conceptos outlier:
-- Luthier de guitarras e instrumentos acústicos
-- Taller artesanal de tablas de surf / skate
-- Centro de adiestramiento y psicología canina
-- Escape room y experiencias inmersivas
-- Taller de restauración de muebles y tapicería clásica
-- Estudio de cerámica y alfarería artística
-- Taller de customización de motos clásicas
-- Academia de esgrima o artes marciales históricas
-- Diseño y montaje de acuarios / terrarios biotopo
-- Estudio de grabación de podcasts y streaming
+Prioriza verticales con margen y capacidad de pago real:
+- Clínicas de fisioterapia, osteopatía y rehabilitación deportiva
+- Clínicas de medicina estética, láser y dermatología cosmética
+- Clínicas dentales, ortodoncia e implantología independiente
+- Empresas de reformas integrales, arquitectura interior y cocinas a medida
+- Clínicas veterinarias y hospitales de pequeños animales
+- Talleres especializados (motos custom, detailing cerámico, mecánica premium)
+- Despachos de abogados locales, asesorías fiscales o centros de psicoterapia/logopedia
 
 Devuelve EXCLUSIVAMENTE un array JSON con 6 objetos con esta estructura exacta:
 [
   {{
-    "label": "Nombre corto y atractivo (ej. Luthier & Instrumentos)",
-    "query": "término de búsqueda en español para OSM (ej. luthier de instrumentos)",
-    "icono": "emoji representativo (ej. 🎸)",
-    "explicacion": "Por qué es una gran oportunidad de venta en {loc_texto}"
+    "label": "Nombre corto y atractivo (ej. Fisioterapia & Osteopatía)",
+    "query": "término de búsqueda en español para Google Maps / OSM (ej. clinica de fisioterapia)",
+    "icono": "emoji representativo (ej. 🩺)",
+    "explicacion": "Por qué tiene ticket alto y gran retorno con web + reservas en {loc_texto}"
   }}
 ]
 """
         try:
-            texto, _ = generar_con_gemini_cascade(prompt, cliente=cliente, temperatura=0.6, formato_json=True)
+            texto, _ = generar_con_gemini_cascade(prompt, cliente=cliente, temperatura=0.5, formato_json=True)
             if texto:
                 texto_limpio = re.sub(r"^```(json)?", "", texto, flags=re.MULTILINE).strip("` \n")
                 suggs = json.loads(texto_limpio)
@@ -619,14 +575,14 @@ Devuelve EXCLUSIVAMENTE un array JSON con 6 objetos con esta estructura exacta:
         except Exception as e:
             print(f"[Error Sugerencias Outlier Gemini] {e}")
 
-    # Fallback predeterminado enriquecido
+    # Fallback predeterminado enfocado 100% a nichos de ticket alto (alto LTV)
     return [
-        {"label": "Luthier & Instrumentos", "query": "luthier de guitarras", "icono": "🎸", "explicacion": "Artesanos con gran prestigio pero escasa digitalización"},
-        {"label": "Surfboards & Shapers", "query": "taller de tablas de surf", "icono": "🏄", "explicacion": "Talleres de diseño que venden por Instagram sin web"},
-        {"label": "Escape Rooms & Ocio", "query": "escape room", "icono": "🗝️", "explicacion": "Negocios que necesitan sistema de reserva interactivo"},
-        {"label": "Cerámica y Escultura", "query": "taller de ceramica artesanal", "icono": "🏺", "explicacion": "Estudios creativos con alta demanda local"},
-        {"label": "Adiestramiento Canino", "query": "centro de adiestramiento canino", "icono": "🐕", "explicacion": "Educadores de autor con portfolios visuales en redes"},
-        {"label": "Custom Bikes / Clásicos", "query": "taller de custom motos", "icono": "🏍️", "explicacion": "Mecánica especializada con proyectos visuales únicos"}
+        {"label": "Clínicas Dentales", "query": "clinica dental", "icono": "🦷", "explicacion": "1 solo tratamiento de implantes u ortodoncia amortiza años de plan web mensual"},
+        {"label": "Fisioterapia & Rehab", "query": "clinica de fisioterapia", "icono": "🩺", "explicacion": "Alta recurrencia de sesiones y gran dependencia de reservas desde el móvil"},
+        {"label": "Medicina Estética", "query": "clinica estetica", "icono": "✨", "explicacion": "Ticket medio alto que exige imagen digital premium para convertir visitas de Instagram"},
+        {"label": "Reformas & Interiorismo", "query": "empresa de reformas", "icono": "🔨", "explicacion": "Presupuestos de miles de euros donde la confianza visual cierra visitas"},
+        {"label": "Clínicas Veterinarias", "query": "clinica veterinaria", "icono": "🐾", "explicacion": "Clientela fiel y urgencias locales con búsquedas constantes en móvil"},
+        {"label": "Detailing & Taller Premium", "query": "car detailing", "icono": "🏎️", "explicacion": "Servicios de 200-800 € muy visuales en redes pero a menudo sin web de reservas"}
     ]
 
 
@@ -707,20 +663,37 @@ Categoría o nicho a clasificar: "{termino_usuario}"
 # -------------------------------------------------------------
 # 2. ROL GEMINI: VERIFICAR PERFIL Y REDACTAR PITCH DE VENTA
 # -------------------------------------------------------------
-def verificar_y_redactar_pitch(nombre_negocio: str, datos_presencia: str, ciudad: str, demo_url: str = "", tiene_ig: bool = True, web_existente: str = "") -> dict:
+def verificar_y_redactar_pitch(nombre_negocio: str, datos_presencia: str, ciudad: str, demo_url: str = "", tiene_ig: bool = True, web_existente: str = "", enfoque: str = "") -> dict:
     """
     Analiza el negocio local y su presencia digital (Instagram, Doctoralia, Facebook, directorios) y genera:
     1. Mensaje de prospección comercial inicial redactado en PRIMERA PERSONA DEL SINGULAR como Dani (Daniel García),
        diseñador gráfico, UX/UI y desarrollador frontend en Barcelona (+20 años de experiencia), invitando a ver
-       su portfolio (https://dga-creative.netlify.app/) para transmitir máxima seriedad y solvencia profesional,
-       y adjuntando el enlace seguro a la maqueta interactiva.
+       su portfolio (https://dga-creative.netlify.app/) y adjuntando el enlace a la maqueta interactiva con propuesta
+       llave en mano (Setup + mantenimiento mensual WaaS).
     2. Mensaje de seguimiento a las 48-72h por Email o WhatsApp en primera persona.
-    Si el negocio YA dispone de página web oficial activa (web_existente), adapta el pitch hacia una propuesta
-    de REDISEÑO y modernización mobile-first, evitando afirmar que carece de página web.
-    Utiliza gemini-3.8-flash y auto-desescalado a 3.7, 3.5 y 2.5 si hay saturación.
     """
+    if enfoque == "waas_mrr":
+        plantilla = construir_pitch_plantilla(
+            nombre_negocio=nombre_negocio,
+            demo_url=demo_url,
+            tiene_ig=tiene_ig,
+            web_existente=web_existente,
+            enfoque="waas_mrr",
+        )
+        return {
+            "es_gran_cadena": False,
+            "es_perfil_correcto": True,
+            "tiene_web_oficial": bool(web_existente),
+            "web_oficial_url": web_existente,
+            "razon": "Propuesta directa Pack Mensual Todo Incluido (WaaS)",
+            "mensaje_dm_sugerido": plantilla["mensaje_dm"],
+            "mensaje_seguimiento": plantilla["mensaje_seguimiento"],
+        }
+
     cliente = obtener_cliente_gemini()
-    demo_texto = f"la maqueta interactiva segura que os preparé: {demo_url}" if demo_url else "la propuesta visual"
+    demo_texto = f"la maqueta interactiva que os preparé: {demo_url}" if demo_url else "la propuesta visual"
+    setup_eur = os.getenv("WAAS_SETUP_EUR", "390").strip() or "390"
+    monthly_eur = os.getenv("WAAS_MONTHLY_EUR", "49").strip() or "49"
 
     contexto_tipo = "perfil de Instagram detectado" if tiene_ig else "huella digital y presencia en internet detectada (Doctoralia, Facebook, directorios)"
     canal_contacto = "Instagram DM" if tiene_ig else "Email / WhatsApp / Formulario"
@@ -766,13 +739,14 @@ Debes evaluar y responder:
    - Redacta la propuesta de primer contacto para {canal_contacto} en PRIMERA PERSONA DEL SINGULAR como Daniel García.
    - Si YA TIENEN WEB: di que has visto su trabajo y su web actual ({web_existente}), y que has preparado una web demo interactiva con el contenido de su propia página como propuesta de rediseño y modernización mobile-first.
    - Si NO TIENEN WEB: di que has visto su trabajo en Instagram y que has preparado una web demo interactiva utilizando contenido de su propio perfil, pensada para potenciar su imagen y captar clientes desde el móvil.
-   - Incluye el enlace seguro a la maqueta ({demo_url or 'https://...'}), aclarando que es 100% seguro sin descargas ni registros.
+   - Incluye el enlace directo a la maqueta ({demo_url or 'https://...'}), SIN añadir frases como "enlace 100% seguro sin descargas ni registros".
+   - Menciona de forma natural que se entrega llave en mano en 48h con dominio propio, alojamiento rápido y mantenimiento mensual incluido (referencia: alta reducida {setup_eur} € + cuota mensual desde {monthly_eur} €/mes) para que no tengan que ocuparse de nada técnico.
    - Pregunta qué les parece y ofrece comentarlo 2 minutos sin compromiso.
    - Remata con la firma exacta:
      Un saludo,
      Daniel García | Diseño UX/UI & Desarrollo Frontend (Barcelona)
      🌐 https://dga-creative.netlify.app/
-7. 'mensaje_seguimiento': Si 'es_perfil_correcto' es true Y 'es_gran_cadena' es false, redacta el seguimiento educado a las 48-72h recordando brevemente la web demo interactiva ({demo_url or 'https://...'}), preguntando si tienen 2 minutos para comentarlo sin compromiso y cerrando con la firma:
+7. 'mensaje_seguimiento': Si 'es_perfil_correcto' es true Y 'es_gran_cadena' es false, redacta el seguimiento educado a las 48-72h recordando brevemente la web demo ({demo_url or 'https://...'}), destacando la comodidad del formato llave en mano (alta reducida + mantenimiento mensual todo incluido sin permanencia) y preguntando si tienen 2 minutos para comentarlo sin compromiso. Cierra con la firma:
    Un saludo cordial,
    Daniel García | Diseño UX/UI & Desarrollo Frontend (Barcelona)
    🌐 https://dga-creative.netlify.app/
@@ -816,7 +790,8 @@ Devuelve ÚNICAMENTE un JSON con esta estructura:
         nombre_negocio=nombre_negocio,
         demo_url=demo_url,
         tiene_ig=tiene_ig,
-        web_existente=web_existente
+        web_existente=web_existente,
+        enfoque=enfoque,
     )
     return {
         "es_gran_cadena": False,
@@ -827,9 +802,11 @@ Devuelve ÚNICAMENTE un JSON con esta estructura:
     }
 
 
-def construir_pitch_plantilla(nombre_negocio: str, demo_url: str = "", tiene_ig: bool = True, web_existente: str = "") -> dict:
-    """Construye las plantillas estandarizadas de DM y seguimiento según si tiene web o no."""
+def construir_pitch_plantilla(nombre_negocio: str, demo_url: str = "", tiene_ig: bool = True, web_existente: str = "", enfoque: str = "") -> dict:
+    """Construye las plantillas estandarizadas de DM y seguimiento (Sin Web, Rediseño o Pack Mensual WaaS)."""
     link_texto = f" {demo_url}" if demo_url else ""
+    setup_eur = os.getenv("WAAS_SETUP_EUR", "390").strip() or "390"
+    monthly_eur = os.getenv("WAAS_MONTHLY_EUR", "49").strip() or "49"
     firma = (
         "Un saludo,\n"
         "Daniel García | Diseño UX/UI & Desarrollo Frontend (Barcelona)\n"
@@ -841,35 +818,51 @@ def construir_pitch_plantilla(nombre_negocio: str, demo_url: str = "", tiene_ig:
         "🌐 https://dga-creative.netlify.app/"
     )
 
-    if web_existente:
+    if enfoque == "waas_mrr":
         pitch_dm = (
             f"¡Hola equipo de {nombre_negocio}!\n\n"
-            f"Soy Daniel García. He visto vuestro trabajo y vuestra web actual ({web_existente}), y os he preparado una web demo interactiva con el contenido de vuestra propia página como propuesta de rediseño y modernización mobile-first:\n\n"
-            f"👉{link_texto}\n"
-            f"*(Enlace 100% seguro para abrirlo en el navegador sin descargas ni registros)*.\n\n"
+            f"Soy Daniel García. He visto vuestro trabajo y os he preparado una web demo interactiva lista para captar clientes desde el móvil:\n\n"
+            f"👉{link_texto}\n\n"
+            f"Si os gusta cómo queda, la activamos llave en mano en 48h con vuestro propio dominio mediante nuestro Pack Todo Incluido: puesta en marcha de {setup_eur} € + cuota de {monthly_eur} €/mes (hosting ultrarrápido, SSL, cambios mensuales de fotos/textos y botón directo a WhatsApp/reservas, sin permanencia).\n\n"
+            f"¿Qué os parece? Si os encaja, lo comentamos 2 minutos sin compromiso.\n\n"
+            f"{firma}"
+        )
+        seguimiento = (
+            f"¡Hola de nuevo equipo de {nombre_negocio}!\n\n"
+            f"Os escribí hace un par de días con la web demo que ya tenéis prácticamente lista para activar en 48h:{link_texto}\n\n"
+            f"Con el Pack Todo Incluido ({setup_eur} € de alta + {monthly_eur} €/mes sin permanencia) nos encargamos de dominio, hosting, mantenimiento y cambios mensuales para que no tengáis que tocar nada técnico.\n\n"
+            f"¿Tenéis 2 minutos esta semana para verlo sin compromiso?\n\n"
+            f"{firma_seguimiento}"
+        )
+    elif enfoque == "con_web" or (enfoque != "sin_web" and web_existente):
+        pitch_dm = (
+            f"¡Hola equipo de {nombre_negocio}!\n\n"
+            f"Soy Daniel García. He visto vuestro trabajo y vuestra web actual ({web_existente or 'actual'}), y os he preparado una web demo interactiva con vuestro propio contenido como propuesta de rediseño y modernización mobile-first:\n\n"
+            f"👉{link_texto}\n\n"
+            f"La entrego llave en mano en 48h con alojamiento ultrarrápido, soporte y mantenimiento mensual incluido para que no tengáis que preocuparos de nada técnico.\n\n"
             f"¿Qué os parece la propuesta? Si os encaja, podemos comentarlo 2 minutos sin compromiso.\n\n"
             f"{firma}"
         )
         seguimiento = (
             f"¡Hola de nuevo equipo de {nombre_negocio}!\n\n"
-            f"Os escribí hace un par de días con la web demo interactiva que preparé para vosotros con el contenido de vuestra página:{link_texto}\n\n"
-            f"Os lo comparto de nuevo por si se os pasó y queréis revisarlo cómodamente desde el móvil.\n\n"
+            f"Os escribí hace un par de días con la propuesta de rediseño mobile-first que preparé con vuestro contenido:{link_texto}\n\n"
+            f"Está pensada para mejorar la velocidad y conversión desde el móvil con un plan llave en mano (alojamiento, soporte y cambios mensuales todo incluido, sin permanencia).\n\n"
             f"¿Tenéis 2 minutos esta semana para comentarlo sin compromiso?\n\n"
             f"{firma_seguimiento}"
         )
     elif tiene_ig:
         pitch_dm = (
             f"¡Hola equipo de {nombre_negocio}!\n\n"
-            f"Soy Daniel García. He visto vuestro trabajo en Instagram y os he preparado una web demo interactiva utilizando contenido de vuestro propio perfil, pensada para potenciar vuestra imagen y captar clientes desde el móvil:\n\n"
-            f"👉{link_texto}\n"
-            f"*(Enlace 100% seguro para verlo en el navegador sin registros)*.\n\n"
-            f"¿Qué os parece la idea? Si os gusta, podemos comentarlo 2 minutos sin compromiso.\n\n"
+            f"Soy Daniel García. He visto vuestro trabajo en Instagram y os he preparado una web demo interactiva con contenido de vuestro propio perfil, pensada para potenciar vuestra imagen y captar clientes desde el móvil:\n\n"
+            f"👉{link_texto}\n\n"
+            f"La entrego llave en mano en 48h con vuestro propio dominio, alojamiento rápido y mantenimiento mensual incluido para que no tengáis que ocuparos de nada técnico.\n\n"
+            f"¿Qué os parece cómo queda? Si os gusta, lo comentamos 2 minutos sin compromiso.\n\n"
             f"{firma}"
         )
         seguimiento = (
             f"¡Hola de nuevo equipo de {nombre_negocio}!\n\n"
             f"Os escribí hace un par de días con la web demo interactiva que preparé con contenido de vuestro perfil:{link_texto}\n\n"
-            f"Os lo comparto de nuevo por si se os pasó y queréis revisarlo cómodamente desde el móvil.\n\n"
+            f"La activamos en 48h en formato llave en mano (alta reducida + cuota mensual todo incluido con dominio, hosting, cambios y botón directo a WhatsApp/reservas, sin permanencia).\n\n"
             f"¿Tenéis 2 minutos esta semana para comentarlo sin compromiso?\n\n"
             f"{firma_seguimiento}"
         )
@@ -877,15 +870,15 @@ def construir_pitch_plantilla(nombre_negocio: str, demo_url: str = "", tiene_ig:
         pitch_dm = (
             f"¡Hola equipo de {nombre_negocio}!\n\n"
             f"Soy Daniel García. He visto vuestro trabajo y os he preparado una web demo interactiva adaptada a vuestro negocio para mostraros cómo potenciar vuestra presencia digital y captar clientes desde el móvil:\n\n"
-            f"👉{link_texto}\n"
-            f"*(Enlace 100% seguro para verlo en el navegador sin registros)*.\n\n"
-            f"¿Qué os parece la idea? Si os gusta, podemos comentarlo 2 minutos sin compromiso.\n\n"
+            f"👉{link_texto}\n\n"
+            f"La entrego llave en mano en 48h con vuestro propio dominio, alojamiento rápido y mantenimiento mensual incluido para que no tengáis que ocuparos de nada técnico.\n\n"
+            f"¿Qué os parece cómo queda? Si os gusta, lo comentamos 2 minutos sin compromiso.\n\n"
             f"{firma}"
         )
         seguimiento = (
             f"¡Hola de nuevo equipo de {nombre_negocio}!\n\n"
             f"Os escribí hace un par de días con la propuesta web interactiva que preparé para vosotros:{link_texto}\n\n"
-            f"Os lo comparto de nuevo por si se os pasó y queréis revisarlo cómodamente desde el móvil.\n\n"
+            f"La activamos en 48h en formato llave en mano (alta reducida + cuota mensual todo incluido con dominio, hosting, cambios y botón directo a WhatsApp/reservas, sin permanencia).\n\n"
             f"¿Tenéis 2 minutos esta semana para comentarlo sin compromiso?\n\n"
             f"{firma_seguimiento}"
         )
@@ -1482,15 +1475,189 @@ def buscar_instagram_negocio(nombre: str, ciudad: str, ig_osm: str = "") -> dict
 # 5. PERSISTENCIA DEDUPLICADA DE LEADS (data/leads.json)
 # -------------------------------------------------------------
 def leer_leads_guardados() -> List[Dict[str, Any]]:
+    return leer_leads_db()
+
+
+GMAPS_CACHE_DIR = DATA_DIR / "gmaps_cache"
+
+
+def _resolver_fuente_escaneo(fuente_req: Optional[str]) -> str:
+    f = (fuente_req or "auto").strip().lower()
+    if f == "osm":
+        return "osm"
+    apify_token = (os.getenv("APIFY_TOKEN") or os.getenv("APIFY_API_KEY") or "").strip()
+    if apify_token and "tu_" not in apify_token:
+        return "google_maps"
+    return "osm"
+
+
+def consultar_google_maps_apify(
+    categoria: str,
+    localidad: str = "",
+    provincia: str = "",
+    codigo_postal: str = "",
+    max_resultados: int = 25,
+    min_reviews: int = 0,
+    on_status=None,
+    force_refresh: bool = False,
+) -> List[Dict[str, Any]]:
+    """
+    Descubre negocios activos con teléfono real, nota media y volumen de reseñas usando
+    Google Maps (compass/crawler-google-places en tarifa base, sin add-ons de pago) y caché local de 7 días.
+    """
+    load_dotenv(override=True)
+    apify_token = (os.getenv("APIFY_TOKEN") or os.getenv("APIFY_API_KEY") or "").strip()
+    if not apify_token or "tu_" in apify_token:
+        raise ValueError("APIFY_TOKEN no configurado en .env para escanear Google Maps.")
+
+    ubicacion_partes = [p.strip() for p in [codigo_postal, localidad, provincia, "España"] if p and p.strip()]
+    location_query = ", ".join(ubicacion_partes)
+    max_crawl = min(max(int(max_resultados or 25), 10), 40)
+
+    cache_raw_key = f"{categoria.strip().lower()}|{location_query.lower()}|{max_crawl}"
+    cache_hash = hashlib.sha1(cache_raw_key.encode("utf-8")).hexdigest()[:16]
+    GMAPS_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    cache_file = GMAPS_CACHE_DIR / f"gmaps_{cache_hash}.json"
+
     try:
-        with open(LEADS_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except Exception:
-        return []
+        ttl_hours = int(os.getenv("APIFY_CACHE_TTL_HOURS", "168") or 168)
+    except ValueError:
+        ttl_hours = 168
+
+    items = None
+    if not force_refresh and cache_file.exists():
+        try:
+            cached_payload = json.loads(cache_file.read_text(encoding="utf-8"))
+            if (time.time() - float(cached_payload.get("cached_at") or 0)) <= ttl_hours * 3600:
+                if isinstance(cached_payload.get("items"), list):
+                    items = cached_payload["items"]
+                    if on_status:
+                        on_status(f"⚡ Resultados de Google Maps cargados desde caché local ({len(items)} fichas, 0 créditos)...")
+        except Exception as e:
+            print(f"[GMaps Cache Read Warning] {e}")
+
+    if items is None:
+        if on_status:
+            on_status(f"Consultando Google Maps en vivo para '{categoria}' ({location_query})...")
+        api_url = f"https://api.apify.com/v2/acts/compass~crawler-google-places/run-sync-get-dataset-items?token={apify_token}"
+        payload = {
+            "searchStringsArray": [categoria.strip()],
+            "locationQuery": location_query,
+            "maxCrawledPlacesPerSearch": max_crawl,
+            "language": "es",
+            "countryCode": "es",
+            "skipClosedPlaces": True,
+            "maxReviews": 0,
+            "maxImages": 0,
+            "scrapePlaceDetailPage": False,
+            "scrapeContacts": False,
+        }
+        resp = requests.post(api_url, json=payload, timeout=95)
+        if resp.status_code not in (200, 201):
+            raise RuntimeError(f"Apify Google Maps devolvió HTTP {resp.status_code}: {resp.text[:200]}")
+        items = resp.json()
+        if not isinstance(items, list):
+            items = []
+        if items:
+            try:
+                tmp_c = cache_file.with_suffix(".json.tmp")
+                tmp_c.write_text(
+                    json.dumps({"cached_at": time.time(), "query": cache_raw_key, "items": items}, ensure_ascii=False, indent=2),
+                    encoding="utf-8",
+                )
+                os.replace(tmp_c, cache_file)
+            except Exception as e:
+                print(f"[GMaps Cache Write Warning] {e}")
+
+    candidatos: List[Dict[str, Any]] = []
+    vistos_nombres = set()
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        if item.get("permanentlyClosed") or item.get("temporarilyClosed"):
+            continue
+        nombre = str(item.get("title") or "").strip()
+        if not nombre or es_cadena_o_franquicia(nombre):
+            continue
+        norm_nom = nombre.lower()
+        if norm_nom in vistos_nombres:
+            continue
+
+        reviews_count = int(item.get("reviewsCount") or 0)
+        try:
+            rating = round(float(item.get("totalScore") or 0.0), 1)
+        except (TypeError, ValueError):
+            rating = 0.0
+
+        if min_reviews > 0 and reviews_count < min_reviews:
+            continue
+
+        vistos_nombres.add(norm_nom)
+        telefono = str(item.get("phone") or item.get("phoneUnformatted") or "").strip()
+        ciudad_item = str(item.get("city") or localidad or "Local").strip()
+        prov_item = str(item.get("state") or provincia or "").strip()
+        cp_item = str(item.get("postalCode") or codigo_postal or "").strip()
+        direccion = str(item.get("street") or item.get("address") or "Dirección en Google Maps").strip()
+
+        raw_web = str(item.get("website") or "").strip()
+        ig_directo = ""
+        web_oficial = ""
+        enlace_extra = ""
+        if raw_web:
+            if "instagram.com" in raw_web.lower():
+                ig_directo = raw_web
+            elif not es_dominio_no_web(raw_web) and extraer_sitio_web_perfil({"website": raw_web}):
+                web_oficial = raw_web
+            else:
+                enlace_extra = raw_web
+
+        loc_obj = item.get("location") if isinstance(item.get("location"), dict) else {}
+        raw_id = str(item.get("placeId") or item.get("cid") or slugify(f"{nombre}-{ciudad_item}"))
+        osm_id = "gmaps_" + re.sub(r"[^a-zA-Z0-9_-]", "", raw_id)[:48]
+
+        candidatos.append({
+            "osm_id": osm_id,
+            "nombre": nombre,
+            "direccion": direccion,
+            "ciudad": ciudad_item,
+            "provincia": prov_item,
+            "codigo_postal": cp_item,
+            "telefono": telefono,
+            "email": "",
+            "instagram_tag_osm": ig_directo,
+            "web_oficial_gmaps": web_oficial,
+            "enlace_extra_gmaps": enlace_extra,
+            "google_maps_url": str(item.get("url") or "").strip(),
+            "rating": rating,
+            "reviews_count": reviews_count,
+            "lat": loc_obj.get("lat"),
+            "lon": loc_obj.get("lng"),
+            "fuente_datos": "google_maps",
+            "tags": {},
+        })
+
+    # Priorizar primero los comercios SIN web propia y con mayor número de reseñas reales
+    candidatos.sort(key=lambda c: (0 if not c.get("web_oficial_gmaps") else 1, -int(c.get("reviews_count") or 0)))
+    return candidatos
 
 
-def detectar_demo_existente(nombre: str, ciudad: str = "") -> Optional[str]:
-    """Comprueba si ya existe un slug registrado para este nombre/ciudad en los leads."""
+def _obtener_slugs_demos_conocidos(leads: Optional[List[Dict[str, Any]]] = None) -> set:
+    if leads is None:
+        leads = leer_leads_guardados()
+    slugs = {l.get("demo_slug") for l in leads if l.get("demo_slug")}
+    demos_dir = BASE_DIR / "demos"
+    if demos_dir.exists():
+        try:
+            for d in demos_dir.iterdir():
+                if d.is_dir() and not d.name.startswith(".") and (d / "index.html").exists():
+                    slugs.add(d.name)
+        except Exception:
+            pass
+    return slugs
+
+
+def detectar_demo_existente(nombre: str, ciudad: str = "", slugs_conocidos: Optional[set] = None) -> Optional[str]:
+    """Comprueba en O(1) si ya existe un slug registrado o compilado para este nombre/ciudad."""
     slugs = []
     nom_limpio = (nombre or "").strip()
     ciu_limpia = (ciudad or "").strip()
@@ -1499,8 +1666,7 @@ def detectar_demo_existente(nombre: str, ciudad: str = "") -> Optional[str]:
     if nom_limpio:
         slugs.append(slugify(nom_limpio))
 
-    leads = leer_leads_guardados()
-    slugs_existentes = {l.get("demo_slug") for l in leads if l.get("demo_slug")}
+    slugs_existentes = slugs_conocidos if slugs_conocidos is not None else _obtener_slugs_demos_conocidos()
     for s in slugs:
         if s and s in slugs_existentes:
             return s
@@ -1511,6 +1677,7 @@ def guardar_leads_deduplicados(nuevos_leads: List[Dict[str, Any]], campana_id: O
     with leads_lock:
         existentes = leer_leads_guardados()
         gh_base = obtener_base_github_pages()
+        slugs_conocidos = _obtener_slugs_demos_conocidos(existentes)
         # Claves únicas para deduplicación: (nombre normalizado, ciudad normalizada)
         mapa = {}
         for l in existentes:
@@ -1544,10 +1711,13 @@ def guardar_leads_deduplicados(nuevos_leads: List[Dict[str, Any]], campana_id: O
                     l["demo_url_absoluta"] = existente.get("demo_url_absoluta") or f"{gh_base}/{existente['demo_slug']}/"
                     l["demo_url_publica"] = existente.get("demo_url_publica") or f"{gh_base}/{existente['demo_slug']}/"
                     l["demo_vibe"] = existente.get("demo_vibe", "")
-                    if existente.get("estado") in ["Web Generada", "DM Enviado", "Respuesta Recibida", "Cerrado"]:
+                    if existente.get("estado") in [
+                        "Web Generada", "DM Enviado", "WhatsApp Enviado", "Email Enviado",
+                        "Contactado", "Respuesta Recibida", "Cerrado", "No Generar"
+                    ]:
                         l["estado"] = existente.get("estado")
                 else:
-                    slug_existente = detectar_demo_existente(l.get("nombre", ""), l.get("ciudad", ""))
+                    slug_existente = detectar_demo_existente(l.get("nombre", ""), l.get("ciudad", ""), slugs_conocidos=slugs_conocidos)
                     if slug_existente:
                         l["demo_slug"] = slug_existente
                         l["demo_url"] = f"{gh_base}/{slug_existente}/"
@@ -1556,6 +1726,15 @@ def guardar_leads_deduplicados(nuevos_leads: List[Dict[str, Any]], campana_id: O
                         if l.get("estado") in ["Sin Web", "Tiene Web"]:
                             l["estado"] = "Web Generada"
 
+                # Preservar contacto y métricas si el re-escaneo viene vacío
+                for campo_keep in (
+                    "telefono", "email", "demo_views", "demo_cta_clicks",
+                    "demo_last_viewed_at", "demo_last_cta_at", "fecha_contacto",
+                    "canal_contacto", "rating", "reviews_count", "fuente_datos",
+                ):
+                    if existente.get(campo_keep) and not l.get(campo_keep):
+                        l[campo_keep] = existente[campo_keep]
+
                 mapa[k].update(l)
             else:
                 if cid:
@@ -1563,7 +1742,7 @@ def guardar_leads_deduplicados(nuevos_leads: List[Dict[str, Any]], campana_id: O
                     l["campana_ids"] = [cid]
                 else:
                     l["campana_ids"] = l.get("campana_ids", [])
-                slug_existente = detectar_demo_existente(l.get("nombre", ""), l.get("ciudad", ""))
+                slug_existente = detectar_demo_existente(l.get("nombre", ""), l.get("ciudad", ""), slugs_conocidos=slugs_conocidos)
                 if slug_existente:
                     l["demo_slug"] = slug_existente
                     l["demo_url"] = f"{gh_base}/{slug_existente}/"
@@ -1576,31 +1755,22 @@ def guardar_leads_deduplicados(nuevos_leads: List[Dict[str, Any]], campana_id: O
                 agregados += 1
 
         lista_final = list(mapa.values())
-        with open(LEADS_FILE, "w", encoding="utf-8") as f:
-            json.dump(lista_final, f, ensure_ascii=False, indent=2)
+        guardar_leads_db(lista_final)
 
         return agregados
 
 
 # -------------------------------------------------------------
-# 5.1. GESTIÓN DE CAMPAÑAS E HISTORIAL (data/campaigns.json)
+# 5.1. GESTIÓN DE CAMPAÑAS E HISTORIAL (SQLite)
 # -------------------------------------------------------------
 def leer_campanas() -> List[Dict[str, Any]]:
     with campaigns_lock:
-        if not CAMPAIGNS_FILE.exists():
-            return []
-        try:
-            with open(CAMPAIGNS_FILE, "r", encoding="utf-8") as f:
-                camps = json.load(f)
-                return camps if isinstance(camps, list) else []
-        except Exception:
-            return []
+        return leer_campanas_db()
 
 
 def guardar_campanas_lista(campanas: List[Dict[str, Any]]):
     with campaigns_lock:
-        with open(CAMPAIGNS_FILE, "w", encoding="utf-8") as f:
-            json.dump(campanas, f, ensure_ascii=False, indent=2)
+        guardar_campanas_db(campanas)
 
 
 def registrar_o_actualizar_campana(camp_dict: Dict[str, Any]):
@@ -1656,9 +1826,7 @@ def auto_migrar_campanas_iniciales():
     
     if nuevas_campanas:
         guardar_campanas_lista(nuevas_campanas)
-        with leads_lock:
-            with open(LEADS_FILE, "w", encoding="utf-8") as f:
-                json.dump(leads, f, ensure_ascii=False, indent=2)
+        guardar_leads_db(leads)
 
 
 # -------------------------------------------------------------
@@ -1670,12 +1838,49 @@ class ScanRequest(BaseModel):
     provincia: Optional[str] = ""
     categoria: str
     max_comercios: int = 20
+    fuente: Optional[str] = "auto"  # "auto", "google_maps" o "osm"
+    min_reviews: int = 0
 
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request):
     """Página principal de la aplicación."""
     return templates.TemplateResponse(request=request, name="index.html")
+
+
+_tracking_cache = {"ts": 0.0, "stats": {}}
+TRACKING_CACHE_TTL = 20.0
+
+
+def obtener_stats_tracking(force: bool = False) -> Dict[str, Dict[str, Any]]:
+    """Consulta métricas agregadas de vistas y clics CTA desde Cloudflare Pages /_api/stats."""
+    load_dotenv(override=True)
+    worker_url = (os.getenv("TRACKING_WORKER_URL", "").strip() or f"{obtener_base_demos_publica()}/_api").rstrip("/")
+    read_key = os.getenv("TRACKING_READ_KEY", "").strip()
+    if not read_key or "tu_" in read_key:
+        return {}
+
+    now_ts = time.time()
+    if not force and (now_ts - _tracking_cache["ts"]) < TRACKING_CACHE_TTL:
+        return _tracking_cache["stats"]
+
+    try:
+        resp = requests.get(
+            f"{worker_url}/stats",
+            headers={"Authorization": f"Bearer {read_key}"},
+            timeout=2.5,
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            stats = data.get("stats", {})
+            if isinstance(stats, dict):
+                _tracking_cache["ts"] = now_ts
+                _tracking_cache["stats"] = stats
+                return stats
+    except Exception as e:
+        print(f"[Tracking Sync Warning] {e}")
+
+    return _tracking_cache["stats"]
 
 
 @app.get("/health")
@@ -1686,15 +1891,23 @@ async def health_check():
     smtp_user = os.getenv("SMTP_EMAIL", "").strip()
     smtp_pwd = os.getenv("SMTP_APP_PASSWORD", "").strip()
     smtp_ok = bool(smtp_user and smtp_pwd and "tu_correo" not in smtp_user)
+    read_key = os.getenv("TRACKING_READ_KEY", "").strip()
+    apify_key = (os.getenv("APIFY_TOKEN") or os.getenv("APIFY_API_KEY") or "").strip()
     return {
         "status": "ok",
         "gemini_configurado": estado_gemini["configurado"],
         "modelo": estado_gemini["modelo_primario"],
         "cascada": estado_gemini["cascada"],
+        "modelos_en_cooldown": estado_gemini.get("modelos_en_cooldown", []),
         "duckduckgo_disponible": HAS_DDGS,
         "google_genai_instalado": estado_gemini["sdk_instalado"],
+        "apify_configurado": bool(apify_key and "tu_" not in apify_key),
         "smtp_configurado": smtp_ok,
-        "smtp_email": smtp_user if smtp_ok else ""
+        "smtp_email": smtp_user if smtp_ok else "",
+        "demos_base_url": obtener_base_demos_publica(),
+        "tracking_configurado": bool(read_key and "tu_" not in read_key),
+        "waas_setup_eur": int(os.getenv("WAAS_SETUP_EUR", "390") or 390),
+        "waas_monthly_eur": int(os.getenv("WAAS_MONTHLY_EUR", "49") or 49),
     }
 
 
@@ -1702,15 +1915,47 @@ def calcular_prioridad_lead(lead: dict) -> tuple:
     tiene_web = bool(lead.get("tiene_web") or lead.get("web_detectada") or lead.get("estado") == "Tiene Web")
     tiene_ig = bool(lead.get("instagram_url") or lead.get("instagram_handle"))
     tiene_enlaces = bool(lead.get("enlaces_internet") and len(lead["enlaces_internet"]) > 0)
-    
+
     if tiene_ig and not tiene_web:
-        return (100, "🔥 Alta Prioridad")
+        base_score, base_label = (100, "🔥 Alta Prioridad")
     elif not tiene_web and tiene_enlaces:
-        return (60, "⚡ Prioridad Media")
+        base_score, base_label = (60, "⚡ Prioridad Media")
     elif not tiene_web:
-        return (30, "⚪ Sin Web")
+        base_score, base_label = (30, "⚪ Sin Web")
     else:
-        return (10, "🌐 Ya Tiene Web")
+        base_score, base_label = (10, "🌐 Ya Tiene Web")
+
+    # Bonus por tracción real demostrada en Google Maps (+30 reseñas y teléfono directo)
+    if int(lead.get("reviews_count") or 0) >= 30 and bool(lead.get("telefono")):
+        base_score += 15
+
+    if lead.get("estado") not in ("Cerrado", "No Generar"):
+        if int(lead.get("demo_cta_clicks") or 0) > 0:
+            return (base_score + 60, "🔥 Clic en Activar Web")
+        if int(lead.get("demo_views") or 0) > 0:
+            return (base_score + 30, "👁️ Demo Abierta")
+
+    return (base_score, base_label)
+
+
+@app.post("/tracking/sync")
+def sync_tracking_stats():
+    """Fuerza la sincronización de aperturas y clics CTA desde Cloudflare D1 hacia leads.json."""
+    stats = obtener_stats_tracking(force=True)
+    updated = 0
+    with leads_lock:
+        leads = leer_leads_guardados()
+        for l in leads:
+            slug = l.get("demo_slug")
+            if slug and slug in stats:
+                st = stats[slug]
+                l["demo_views"] = max(int(l.get("demo_views") or 0), int(st.get("views", 0)))
+                l["demo_cta_clicks"] = max(int(l.get("demo_cta_clicks") or 0), int(st.get("cta_clicks", 0)))
+                l["demo_last_viewed_at"] = st.get("last_viewed_at") or l.get("demo_last_viewed_at", "")
+                l["demo_last_cta_at"] = st.get("last_cta_at") or l.get("demo_last_cta_at", "")
+                updated += 1
+        guardar_leads_db(leads)
+    return {"status": "ok", "tracked_slugs": len(stats), "updated_leads": updated, "stats": stats}
 
 
 @app.get("/leads")
@@ -1718,7 +1963,32 @@ def get_leads():
     """Devuelve todos los leads calculando el tiempo transcurrido, alertas de seguimiento temporal y ordenados por prioridad de prospección."""
     leads = leer_leads_guardados()
     now = datetime.now(timezone.utc)
+    gh_base = obtener_base_github_pages()
+    tracking_stats = obtener_stats_tracking(force=False)
+    slugs_conocidos = _obtener_slugs_demos_conocidos(leads)
+    demos_dir = BASE_DIR / "demos"
+    slugs_locales = set()
+    if demos_dir.exists():
+        try:
+            slugs_locales = {
+                d.name for d in demos_dir.iterdir()
+                if d.is_dir() and not d.name.startswith(".") and (d / "index.html").exists()
+            }
+        except Exception:
+            pass
+
     for l in leads:
+        slug = l.get("demo_slug")
+        if slug and slug in tracking_stats:
+            st = tracking_stats[slug]
+            l["demo_views"] = max(int(l.get("demo_views") or 0), int(st.get("views", 0)))
+            l["demo_cta_clicks"] = max(int(l.get("demo_cta_clicks") or 0), int(st.get("cta_clicks", 0)))
+            l["demo_last_viewed_at"] = st.get("last_viewed_at") or l.get("demo_last_viewed_at", "")
+            l["demo_last_cta_at"] = st.get("last_cta_at") or l.get("demo_last_cta_at", "")
+        else:
+            l["demo_views"] = int(l.get("demo_views") or 0)
+            l["demo_cta_clicks"] = int(l.get("demo_cta_clicks") or 0)
+
         score, label = calcular_prioridad_lead(l)
         l["prioridad_score"] = score
         l["prioridad_label"] = label
@@ -1732,18 +2002,16 @@ def get_leads():
                 if fc.tzinfo is None:
                     fc = fc.replace(tzinfo=timezone.utc)
                 horas_transcurridas = round((now - fc).total_seconds() / 3600, 1)
-                # Si el estado es 'DM Enviado' y han pasado 48h o más sin respuesta
-                if l.get("estado") == "DM Enviado" and horas_transcurridas >= 48:
+                if l.get("estado") in ("DM Enviado", "WhatsApp Enviado", "Email Enviado") and horas_transcurridas >= 48:
                     alerta_seguimiento = True
             except Exception:
                 pass
         l["horas_transcurridas"] = horas_transcurridas
         l["alerta_seguimiento"] = alerta_seguimiento
 
-        # Auto-detectar demo previamente existente en disco o en GitHub Pages
-        gh_base = obtener_base_github_pages()
+        # Auto-detectar demo previamente existente en O(1) sin releer disco
         if not l.get("demo_slug"):
-            slug_existente = detectar_demo_existente(l.get("nombre", ""), l.get("ciudad", ""))
+            slug_existente = detectar_demo_existente(l.get("nombre", ""), l.get("ciudad", ""), slugs_conocidos=slugs_conocidos)
             if slug_existente:
                 l["demo_slug"] = slug_existente
                 l["demo_url"] = f"{gh_base}/{slug_existente}/"
@@ -1752,9 +2020,13 @@ def get_leads():
                 if l.get("estado") in ["Sin Web", "Tiene Web"]:
                     l["estado"] = "Web Generada"
         elif l.get("demo_slug"):
-            l["demo_url"] = f"{gh_base}/{l['demo_slug']}/"
-            l["demo_url_publica"] = f"{gh_base}/{l['demo_slug']}/"
-            l["demo_url_absoluta"] = f"{gh_base}/{l['demo_slug']}/"
+            slug = l["demo_slug"]
+            url_actual = l.get("demo_url_publica") or l.get("demo_url") or ""
+            es_legacy_gh = "github.io" in url_actual and slug not in slugs_locales
+            if not es_legacy_gh:
+                l["demo_url"] = f"{gh_base}/{slug}/"
+                l["demo_url_publica"] = f"{gh_base}/{slug}/"
+                l["demo_url_absoluta"] = f"{gh_base}/{slug}/"
 
         # Compatibilidad: asegurar URLs de búsqueda directa y enlaces_internet
         if not l.get("google_search_url") and l.get("nombre"):
@@ -1775,11 +2047,9 @@ def get_leads():
 def clear_leads():
     """Vacía la lista de leads guardados y reinicia las campañas."""
     with leads_lock:
-        with open(LEADS_FILE, "w", encoding="utf-8") as f:
-            json.dump([], f)
+        guardar_leads_db([])
     with campaigns_lock:
-        with open(CAMPAIGNS_FILE, "w", encoding="utf-8") as f:
-            json.dump([], f)
+        guardar_campanas_db([])
     return {"status": "ok", "mensaje": "Base de datos de leads y campañas reiniciada."}
 
 
@@ -1833,8 +2103,7 @@ def delete_campaign(campana_id: str):
                 l["campana_id"] = cids_actualizados[0]
                 leads_restantes.append(l)
 
-        with open(LEADS_FILE, "w", encoding="utf-8") as f:
-            json.dump(leads_restantes, f, ensure_ascii=False, indent=2)
+        guardar_leads_db(leads_restantes)
 
     return {"status": "ok", "mensaje": f"Campaña '{campana_id}' eliminada con éxito."}
 
@@ -1903,6 +2172,139 @@ def get_agent_memory():
     return leer_memoria_agente()
 
 
+def _evaluar_comercio_para_lead(
+    com: Dict[str, Any],
+    loc: str,
+    prov: str,
+    cat_usuario: str,
+    osm_key: str,
+    osm_value: str,
+    fuente_activa: str,
+    campaign_id: str,
+    campaign_name: str,
+) -> tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """Helper unificado para /scan y /scan-stream: investiga presencia, filtra cadenas y construye el lead."""
+    nombre = com["nombre"]
+    ciudad = com.get("ciudad") or loc or "Local"
+    prov_lead = com.get("provincia") or prov or ""
+    ig_osm = com.get("instagram_tag_osm", "")
+    calle = com.get("direccion", "")
+
+    nombre_para_buscar = (
+        f"{nombre} {calle}".strip()
+        if nombre.lower().strip() in ["clínica dental", "clinica dental", "dentista", "peluqueria", "taller"] and calle
+        else nombre
+    )
+
+    presencia = investigar_presencia_negocio(nombre_para_buscar, ciudad, ig_osm)
+    ig_info = presencia["instagram"]
+    enlaces_internet = list(presencia["enlaces_internet"])
+    web_detectada = com.get("web_oficial_gmaps") or presencia["web_detectada"]
+    if com.get("enlace_extra_gmaps") and not any(e.get("url") == com["enlace_extra_gmaps"] for e in enlaces_internet):
+        enlaces_internet.append(clasificar_fuente_web(com["enlace_extra_gmaps"], nombre))
+    google_search_url = presencia["google_search_url"]
+    google_maps_url = com.get("google_maps_url") or presencia["google_maps_url"]
+
+    datos_para_analisis = []
+    if ig_info["encontrado"]:
+        datos_para_analisis.append(f"Perfil de Instagram detectado:\n{ig_info['datos_crudos']}")
+    if web_detectada:
+        datos_para_analisis.append(f"Sitio web detectado en rastreo:\n- URL: {web_detectada}")
+    if enlaces_internet:
+        resumen_enlaces = "\n".join(
+            [f"- {e['label']}: {e['url']} | {e.get('titulo', '')} {e.get('snippet', '')}" for e in enlaces_internet if e.get('url') != ig_info.get('url')]
+        )
+        if resumen_enlaces:
+            datos_para_analisis.append(f"Otras fuentes y enlaces encontrados en internet:\n{resumen_enlaces}")
+
+    if datos_para_analisis:
+        analisis = verificar_y_redactar_pitch(
+            nombre_negocio=nombre,
+            datos_presencia="\n\n".join(datos_para_analisis),
+            ciudad=ciudad,
+            tiene_ig=ig_info["encontrado"],
+            web_existente=web_detectada
+        )
+    else:
+        analisis = {
+            "es_gran_cadena": False,
+            "es_perfil_correcto": False,
+            "razon": "No se detectó perfil de Instagram ni presencia web directa en el rastreo inicial",
+            "mensaje_dm_sugerido": "",
+            "mensaje_seguimiento": ""
+        }
+
+    if analisis.get("es_gran_cadena") or es_cadena_o_franquicia(nombre, com.get("tags")):
+        return None, "Gran cadena o franquicia detectada"
+
+    if ig_info["encontrado"] and not analisis.get("es_perfil_correcto"):
+        ig_url = ""
+        ig_handle = ""
+        mensaje_dm = ""
+        mensaje_seguimiento = ""
+        razon = analisis.get("razon", "Perfil de Instagram no coincidente")
+    elif ig_info["encontrado"] and analisis.get("es_perfil_correcto"):
+        ig_url = ig_info["url"]
+        ig_handle = ig_info["handle"]
+        mensaje_dm = analisis.get("mensaje_dm_sugerido", "")
+        mensaje_seguimiento = analisis.get("mensaje_seguimiento", "")
+        razon = analisis.get("razon", "Perfil de Instagram verificado y coincidente")
+    elif enlaces_internet:
+        ig_url = ""
+        ig_handle = ""
+        mensaje_dm = analisis.get("mensaje_dm_sugerido", "")
+        mensaje_seguimiento = analisis.get("mensaje_seguimiento", "")
+        nombres_fuentes = ", ".join(list(dict.fromkeys([e['label'] for e in enlaces_internet])))
+        razon = f"Sin Instagram. Presencia online detectada ({len(enlaces_internet)} fuentes: {nombres_fuentes})"
+    else:
+        ig_url = ""
+        ig_handle = ""
+        mensaje_dm = ""
+        mensaje_seguimiento = ""
+        razon = "Sin Instagram ni presencia web detectada"
+
+    if analisis.get("tiene_web_oficial") and analisis.get("web_oficial_url"):
+        web_detectada = analisis["web_oficial_url"]
+
+    tiene_web_real = bool(web_detectada or analisis.get("tiene_web_oficial"))
+
+    lead = {
+        "osm_id": com["osm_id"],
+        "nombre": nombre,
+        "categoria": f"{cat_usuario.title()} (Google Maps)" if fuente_activa == "google_maps" else f"{cat_usuario} ({osm_key}:{osm_value})",
+        "direccion": com["direccion"],
+        "ciudad": ciudad,
+        "provincia": prov_lead,
+        "codigo_postal": com["codigo_postal"],
+        "telefono": com["telefono"],
+        "email": com.get("email", ""),
+        "rating": com.get("rating", 0.0),
+        "reviews_count": com.get("reviews_count", 0),
+        "fuente_datos": com.get("fuente_datos", fuente_activa),
+        "lat": com.get("lat"),
+        "lon": com.get("lon"),
+        "tiene_web": tiene_web_real,
+        "instagram_url": ig_url,
+        "instagram_handle": ig_handle,
+        "enlaces_internet": enlaces_internet,
+        "web_detectada": web_detectada,
+        "google_search_url": google_search_url,
+        "google_maps_url": google_maps_url,
+        "gemini_verificado": bool(analisis.get("es_perfil_correcto")),
+        "gemini_razon": razon,
+        "mensaje_dm": mensaje_dm,
+        "mensaje_seguimiento": mensaje_seguimiento,
+        "estado": "Tiene Web" if tiene_web_real else "Sin Web",
+        "demo_slug": "",
+        "demo_url": "",
+        "demo_vibe": "",
+        "campana_id": campaign_id,
+        "campana_nombre": campaign_name,
+        "campana_ids": [campaign_id]
+    }
+    return lead, None
+
+
 @app.post("/scan")
 def scan_local_leads(req: ScanRequest):
     """
@@ -1931,22 +2333,37 @@ def scan_local_leads(req: ScanRequest):
     ubicacion_texto = ", ".join([p for p in [loc, prov, f"CP {cp}" if cp else ""] if p])
     campaign_id = f"camp_{int(time.time())}"
     campaign_name = f"{cat_usuario.title()} · {ubicacion_texto}"
+    fuente_activa = _resolver_fuente_escaneo(req.fuente)
+    min_rev = max(0, int(req.min_reviews or 0)) if fuente_activa == "google_maps" else 0
 
-    print(f"\n[1/4] Mapeando categoría '{cat_usuario}' con Agente Gemini...")
-    osm_tag = mapear_categoria_osm(cat_usuario)
-    osm_key = osm_tag["key"]
-    osm_value = osm_tag["value"]
+    if fuente_activa == "google_maps":
+        osm_tag = {"key": "gmaps", "value": slugify(cat_usuario), "fuente": "google_maps"}
+        osm_key, osm_value = "gmaps", osm_tag["value"]
+        print(f"\n[1-2/4] Buscando en Google Maps '{cat_usuario}' ({ubicacion_texto}, mín. {min_rev} reseñas)...")
+        comercios = consultar_google_maps_apify(
+            categoria=cat_usuario,
+            localidad=loc,
+            provincia=prov,
+            codigo_postal=cp,
+            max_resultados=max(req.max_comercios * 2, 25),
+            min_reviews=min_rev,
+        )
+    else:
+        print(f"\n[1/4] Mapeando categoría '{cat_usuario}' con Agente Gemini...")
+        osm_tag = mapear_categoria_osm(cat_usuario)
+        osm_key = osm_tag["key"]
+        osm_value = osm_tag["value"]
 
-    print(f"[2/4] Buscando comercios en OSM ({ubicacion_texto}, {osm_key}={osm_value})...")
-    comercios = consultar_overpass(
-        codigo_postal=cp,
-        osm_key=osm_key,
-        osm_value=osm_value,
-        localidad=loc,
-        provincia=prov,
-        max_resultados=50
-    )
-    print(f"      Encontrados {len(comercios)} comercios sin web propia.")
+        print(f"[2/4] Buscando comercios en OSM ({ubicacion_texto}, {osm_key}={osm_value})...")
+        comercios = consultar_overpass(
+            codigo_postal=cp,
+            osm_key=osm_key,
+            osm_value=osm_value,
+            localidad=loc,
+            provincia=prov,
+            max_resultados=50
+        )
+    print(f"      Encontrados {len(comercios)} comercios candidatos ({fuente_activa}).")
 
     campana_dict = {
         "id": campaign_id,
@@ -1976,112 +2393,20 @@ def scan_local_leads(req: ScanRequest):
     print(f"[3/4 y 4/4] Investigando presencia online, verificando y generando pitch con Gemini...")
     for com in comercios_a_procesar:
         time.sleep(0.4)
-        nombre = com["nombre"]
-        ciudad = com.get("ciudad") or loc or "Local"
-        prov_lead = com.get("provincia") or prov or ""
-        ig_osm = com.get("instagram_tag_osm", "")
-        calle = com.get("direccion", "")
-
-        nombre_para_buscar = f"{nombre} {calle}".strip() if nombre.lower().strip() in ["clínica dental", "clinica dental", "dentista", "peluqueria", "taller"] and calle else nombre
-
-        presencia = investigar_presencia_negocio(nombre_para_buscar, ciudad, ig_osm)
-        ig_info = presencia["instagram"]
-        enlaces_internet = presencia["enlaces_internet"]
-        web_detectada = presencia["web_detectada"]
-        google_search_url = presencia["google_search_url"]
-        google_maps_url = presencia["google_maps_url"]
-
-        datos_para_analisis = []
-        if ig_info["encontrado"]:
-            datos_para_analisis.append(f"Perfil de Instagram detectado:\n{ig_info['datos_crudos']}")
-        if web_detectada:
-            datos_para_analisis.append(f"Sitio web detectado en rastreo:\n- URL: {web_detectada}")
-        if enlaces_internet:
-            resumen_enlaces = "\n".join([f"- {e['label']}: {e['url']} | {e.get('titulo', '')} {e.get('snippet', '')}" for e in enlaces_internet if e.get('url') != ig_info.get('url')])
-            if resumen_enlaces:
-                datos_para_analisis.append(f"Otras fuentes y enlaces encontrados en internet:\n{resumen_enlaces}")
-
-        if datos_para_analisis:
-            analisis = verificar_y_redactar_pitch(
-                nombre_negocio=nombre,
-                datos_presencia="\n\n".join(datos_para_analisis),
-                ciudad=ciudad,
-                tiene_ig=ig_info["encontrado"],
-                web_existente=web_detectada
-            )
-        else:
-            analisis = {
-                "es_gran_cadena": False,
-                "es_perfil_correcto": False,
-                "razon": "No se detectó perfil de Instagram ni presencia web directa en el rastreo inicial",
-                "mensaje_dm_sugerido": "",
-                "mensaje_seguimiento": ""
-            }
-
-        if analisis.get("es_gran_cadena") or es_cadena_o_franquicia(nombre, com.get("tags")):
-            print(f"      [Descarte Cadena] Omitido '{nombre}' por ser gran cadena o franquicia.")
+        lead, _ = _evaluar_comercio_para_lead(
+            com=com,
+            loc=loc,
+            prov=prov,
+            cat_usuario=cat_usuario,
+            osm_key=osm_key,
+            osm_value=osm_value,
+            fuente_activa=fuente_activa,
+            campaign_id=campaign_id,
+            campaign_name=campaign_name,
+        )
+        if lead is None:
+            print(f"      [Descarte Cadena] Omitido '{com.get('nombre')}' por ser gran cadena o franquicia.")
             continue
-
-        if ig_info["encontrado"] and not analisis.get("es_perfil_correcto"):
-            ig_url = ""
-            ig_handle = ""
-            mensaje_dm = ""
-            mensaje_seguimiento = ""
-            razon = analisis.get("razon", "Perfil de Instagram no coincidente")
-        elif ig_info["encontrado"] and analisis.get("es_perfil_correcto"):
-            ig_url = ig_info["url"]
-            ig_handle = ig_info["handle"]
-            mensaje_dm = analisis.get("mensaje_dm_sugerido", "")
-            mensaje_seguimiento = analisis.get("mensaje_seguimiento", "")
-            razon = analisis.get("razon", "Perfil de Instagram verificado y coincidente")
-        elif enlaces_internet:
-            ig_url = ""
-            ig_handle = ""
-            mensaje_dm = analisis.get("mensaje_dm_sugerido", "")
-            mensaje_seguimiento = analisis.get("mensaje_seguimiento", "")
-            nombres_fuentes = ", ".join(list(dict.fromkeys([e['label'] for e in enlaces_internet])))
-            razon = f"Sin Instagram. Presencia online detectada ({len(enlaces_internet)} fuentes: {nombres_fuentes})"
-        else:
-            ig_url = ""
-            ig_handle = ""
-            mensaje_dm = ""
-            mensaje_seguimiento = ""
-            razon = "Sin Instagram ni presencia web detectada"
-
-        if analisis.get("tiene_web_oficial") and analisis.get("web_oficial_url"):
-            web_detectada = analisis["web_oficial_url"]
-
-        tiene_web_real = bool(web_detectada or analisis.get("tiene_web_oficial"))
-
-        lead = {
-            "osm_id": com["osm_id"],
-            "nombre": nombre,
-            "categoria": f"{cat_usuario} ({osm_key}:{osm_value})",
-            "direccion": com["direccion"],
-            "ciudad": ciudad,
-            "provincia": prov_lead,
-            "codigo_postal": com["codigo_postal"],
-            "telefono": com["telefono"],
-            "email": com.get("email", ""),
-            "tiene_web": tiene_web_real,
-            "instagram_url": ig_url,
-            "instagram_handle": ig_handle,
-            "enlaces_internet": enlaces_internet,
-            "web_detectada": web_detectada,
-            "google_search_url": google_search_url,
-            "google_maps_url": google_maps_url,
-            "gemini_verificado": bool(analisis.get("es_perfil_correcto")),
-            "gemini_razon": razon,
-            "mensaje_dm": mensaje_dm,
-            "mensaje_seguimiento": mensaje_seguimiento,
-            "estado": "Tiene Web" if tiene_web_real else "Sin Web",
-            "demo_slug": "",
-            "demo_url": "",
-            "demo_vibe": "",
-            "campana_id": campaign_id,
-            "campana_nombre": campaign_name,
-            "campana_ids": [campaign_id]
-        }
         prospectos_procesados.append(lead)
 
     agregados = guardar_leads_deduplicados(prospectos_procesados, campana_id=campaign_id)
@@ -2153,22 +2478,37 @@ async def scan_local_leads_stream(req: ScanRequest):
             "message": f"Iniciando campaña '{campaign_name}'..."
         })
 
-        yield sse({
-            "type": "step",
-            "step": 1,
-            "total_steps": 4,
-            "campaign_id": campaign_id,
-            "campaign_name": campaign_name,
-            "message": f"Mapeando categoría '{cat_usuario}' con Agente Gemini..."
-        })
+        fuente_activa = _resolver_fuente_escaneo(req.fuente)
+        min_rev = max(0, int(req.min_reviews or 0)) if fuente_activa == "google_maps" else 0
 
-        try:
-            osm_tag = await asyncio.to_thread(mapear_categoria_osm, cat_usuario)
-        except Exception as e:
-            osm_tag = {"key": "amenity", "value": "restaurant", "label": cat_usuario}
+        if fuente_activa == "google_maps":
+            osm_tag = {"key": "gmaps", "value": slugify(cat_usuario), "fuente": "google_maps"}
+            osm_key, osm_value = "gmaps", osm_tag["value"]
+            yield sse({
+                "type": "step",
+                "step": 1,
+                "total_steps": 4,
+                "campaign_id": campaign_id,
+                "campaign_name": campaign_name,
+                "message": f"Preparando búsqueda comercial en Google Maps ('{cat_usuario}', mín. {min_rev} reseñas)..."
+            })
+        else:
+            yield sse({
+                "type": "step",
+                "step": 1,
+                "total_steps": 4,
+                "campaign_id": campaign_id,
+                "campaign_name": campaign_name,
+                "message": f"Mapeando categoría '{cat_usuario}' con Agente Gemini..."
+            })
 
-        osm_key = osm_tag.get("key", "amenity")
-        osm_value = osm_tag.get("value", "restaurant")
+            try:
+                osm_tag = await asyncio.to_thread(mapear_categoria_osm, cat_usuario)
+            except Exception:
+                osm_tag = {"key": "amenity", "value": "restaurant", "label": cat_usuario}
+
+            osm_key = osm_tag.get("key", "amenity")
+            osm_value = osm_tag.get("value", "restaurant")
 
         yield sse({
             "type": "step",
@@ -2177,30 +2517,48 @@ async def scan_local_leads_stream(req: ScanRequest):
             "campaign_id": campaign_id,
             "campaign_name": campaign_name,
             "categoria_osm": osm_tag,
-            "message": f"Buscando comercios en OpenStreetMap ({ubicacion_texto}, {osm_key}={osm_value})..."
+            "message": (
+                f"Extrayendo fichas con teléfono y reseñas en Google Maps ({ubicacion_texto})..."
+                if fuente_activa == "google_maps"
+                else f"Buscando comercios en OpenStreetMap ({ubicacion_texto}, {osm_key}={osm_value})..."
+            )
         })
 
         try:
             status_queue = asyncio.Queue()
             loop = asyncio.get_running_loop()
 
-            def overpass_status(msg: str):
+            def scan_status_cb(msg: str):
                 loop.call_soon_threadsafe(status_queue.put_nowait, msg)
 
-            overpass_task = asyncio.create_task(
-                asyncio.to_thread(
-                    consultar_overpass,
-                    codigo_postal=cp,
-                    osm_key=osm_key,
-                    osm_value=osm_value,
-                    localidad=loc,
-                    provincia=prov,
-                    max_resultados=50,
-                    on_status=overpass_status
+            if fuente_activa == "google_maps":
+                discovery_task = asyncio.create_task(
+                    asyncio.to_thread(
+                        consultar_google_maps_apify,
+                        categoria=cat_usuario,
+                        localidad=loc,
+                        provincia=prov,
+                        codigo_postal=cp,
+                        max_resultados=max(req.max_comercios * 2, 25),
+                        min_reviews=min_rev,
+                        on_status=scan_status_cb,
+                    )
                 )
-            )
+            else:
+                discovery_task = asyncio.create_task(
+                    asyncio.to_thread(
+                        consultar_overpass,
+                        codigo_postal=cp,
+                        osm_key=osm_key,
+                        osm_value=osm_value,
+                        localidad=loc,
+                        provincia=prov,
+                        max_resultados=50,
+                        on_status=scan_status_cb,
+                    )
+                )
 
-            while not overpass_task.done():
+            while not discovery_task.done():
                 try:
                     status_msg = await asyncio.wait_for(status_queue.get(), timeout=0.8)
                     yield sse({
@@ -2215,11 +2573,11 @@ async def scan_local_leads_stream(req: ScanRequest):
                 except asyncio.TimeoutError:
                     pass
 
-            comercios = await overpass_task
+            comercios = await discovery_task
         except Exception as e:
             yield sse({
                 "type": "error",
-                "message": f"Error al consultar OpenStreetMap: {str(e)}"
+                "message": f"Error al consultar {'Google Maps' if fuente_activa == 'google_maps' else 'OpenStreetMap'}: {str(e)}"
             })
             return
 
@@ -2233,7 +2591,11 @@ async def scan_local_leads_stream(req: ScanRequest):
                 "categoria_osm": osm_tag,
                 "nuevos_leads_encontrados": 0,
                 "total_procesados": 0,
-                "message": f"No se encontraron comercios sin página web con la etiqueta OSM '{osm_key}={osm_value}' en {ubicacion_texto}."
+                "message": (
+                    f"No se encontraron negocios de '{cat_usuario}' con >= {min_rev} reseñas en {ubicacion_texto}."
+                    if fuente_activa == "google_maps"
+                    else f"No se encontraron comercios sin página web con la etiqueta OSM '{osm_key}={osm_value}' en {ubicacion_texto}."
+                )
             })
             return
 
@@ -2272,108 +2634,18 @@ async def scan_local_leads_stream(req: ScanRequest):
                 "message": f"[{idx}/{total_a_procesar}] Analizando presencia online de '{nombre}'..."
             })
 
-            def procesar_un_comercio():
-                nombre_para_buscar = f"{nombre} {calle}".strip() if nombre.lower().strip() in ["clínica dental", "clinica dental", "dentista", "peluqueria", "taller"] and calle else nombre
-                presencia = investigar_presencia_negocio(nombre_para_buscar, ciudad, ig_osm)
-                ig_info = presencia["instagram"]
-                enlaces_internet = presencia["enlaces_internet"]
-                web_detectada = presencia["web_detectada"]
-                google_search_url = presencia["google_search_url"]
-                google_maps_url = presencia["google_maps_url"]
-
-                datos_para_analisis = []
-                if ig_info["encontrado"]:
-                    datos_para_analisis.append(f"Perfil de Instagram detectado:\n{ig_info['datos_crudos']}")
-                if web_detectada:
-                    datos_para_analisis.append(f"Sitio web detectado en rastreo:\n- URL: {web_detectada}")
-                if enlaces_internet:
-                    resumen_enlaces = "\n".join([f"- {e['label']}: {e['url']} | {e.get('titulo', '')} {e.get('snippet', '')}" for e in enlaces_internet if e.get('url') != ig_info.get('url')])
-                    if resumen_enlaces:
-                        datos_para_analisis.append(f"Otras fuentes y enlaces encontrados en internet:\n{resumen_enlaces}")
-
-                if datos_para_analisis:
-                    analisis = verificar_y_redactar_pitch(
-                        nombre_negocio=nombre,
-                        datos_presencia="\n\n".join(datos_para_analisis),
-                        ciudad=ciudad,
-                        tiene_ig=ig_info["encontrado"],
-                        web_existente=web_detectada
-                    )
-                else:
-                    analisis = {
-                        "es_gran_cadena": False,
-                        "es_perfil_correcto": False,
-                        "razon": "No se detectó perfil de Instagram ni presencia web directa en el rastreo inicial",
-                        "mensaje_dm_sugerido": "",
-                        "mensaje_seguimiento": ""
-                    }
-
-                if analisis.get("es_gran_cadena") or es_cadena_o_franquicia(nombre, com.get("tags")):
-                    return None, "Gran cadena o franquicia detectada"
-
-                if ig_info["encontrado"] and not analisis.get("es_perfil_correcto"):
-                    ig_url = ""
-                    ig_handle = ""
-                    mensaje_dm = ""
-                    mensaje_seguimiento = ""
-                    razon = analisis.get("razon", "Perfil de Instagram no coincidente")
-                elif ig_info["encontrado"] and analisis.get("es_perfil_correcto"):
-                    ig_url = ig_info["url"]
-                    ig_handle = ig_info["handle"]
-                    mensaje_dm = analisis.get("mensaje_dm_sugerido", "")
-                    mensaje_seguimiento = analisis.get("mensaje_seguimiento", "")
-                    razon = analisis.get("razon", "Perfil de Instagram verificado y coincidente")
-                elif enlaces_internet:
-                    ig_url = ""
-                    ig_handle = ""
-                    mensaje_dm = analisis.get("mensaje_dm_sugerido", "")
-                    mensaje_seguimiento = analisis.get("mensaje_seguimiento", "")
-                    nombres_fuentes = ", ".join(list(dict.fromkeys([e['label'] for e in enlaces_internet])))
-                    razon = f"Sin Instagram. Presencia online detectada ({len(enlaces_internet)} fuentes: {nombres_fuentes})"
-                else:
-                    ig_url = ""
-                    ig_handle = ""
-                    mensaje_dm = ""
-                    mensaje_seguimiento = ""
-                    razon = "Sin Instagram ni presencia web detectada"
-
-                if analisis.get("tiene_web_oficial") and analisis.get("web_oficial_url"):
-                    web_detectada = analisis["web_oficial_url"]
-
-                tiene_web_real = bool(web_detectada or analisis.get("tiene_web_oficial"))
-
-                lead = {
-                    "osm_id": com["osm_id"],
-                    "nombre": nombre,
-                    "categoria": f"{cat_usuario} ({osm_key}:{osm_value})",
-                    "direccion": com["direccion"],
-                    "ciudad": ciudad,
-                    "provincia": prov_lead,
-                    "codigo_postal": com["codigo_postal"],
-                    "telefono": com["telefono"],
-                    "email": com.get("email", ""),
-                    "tiene_web": tiene_web_real,
-                    "instagram_url": ig_url,
-                    "instagram_handle": ig_handle,
-                    "enlaces_internet": enlaces_internet,
-                    "web_detectada": web_detectada,
-                    "google_search_url": google_search_url,
-                    "google_maps_url": google_maps_url,
-                    "gemini_verificado": bool(analisis.get("es_perfil_correcto")),
-                    "gemini_razon": razon,
-                    "mensaje_dm": mensaje_dm,
-                    "mensaje_seguimiento": mensaje_seguimiento,
-                    "estado": "Tiene Web" if tiene_web_real else "Sin Web",
-                    "demo_slug": "",
-                    "demo_url": "",
-                    "demo_vibe": "",
-                    "campana_id": campaign_id,
-                    "campana_nombre": campaign_name,
-                    "campana_ids": [campaign_id]
-                }
-                return lead, None
-
-            lead_res, motivo_descarte = await asyncio.to_thread(procesar_un_comercio)
+            lead_res, motivo_descarte = await asyncio.to_thread(
+                _evaluar_comercio_para_lead,
+                com=com,
+                loc=loc,
+                prov=prov,
+                cat_usuario=cat_usuario,
+                osm_key=osm_key,
+                osm_value=osm_value,
+                fuente_activa=fuente_activa,
+                campaign_id=campaign_id,
+                campaign_name=campaign_name,
+            )
 
             if lead_res is None:
                 yield sse({
@@ -2432,6 +2704,8 @@ async def scan_local_leads_stream(req: ScanRequest):
 
 class StatusUpdateRequest(BaseModel):
     estado: str
+    canal_contacto: Optional[str] = None
+    telefono: Optional[str] = None
 
 
 @app.post("/leads/{osm_id}/generate-web")
@@ -2470,17 +2744,17 @@ async def generate_lead_web(osm_id: str, request: Request):
     ya_existia = bool(slug_existente and target_lead.get("demo_url_publica"))
 
     cliente_gemini = obtener_cliente_gemini()
-    res = generar_web_comercio(target_lead, cliente_gemini=cliente_gemini, plantilla_seleccionada=plantilla_seleccionada)
+    res = await asyncio.to_thread(generar_web_comercio, target_lead, cliente_gemini=cliente_gemini, plantilla_seleccionada=plantilla_seleccionada)
     slug = res["slug"]
     rendered_html = res["rendered_html"]
 
-    # Despliegue directo a GitHub Pages (en segundo plano / rama gh-pages - 0 MB en local)
+    # Despliegue directo a Cloudflare Pages sin bloquear el event loop
     try:
-        sync_res = sincronizar_gh_pages(slug=slug, html_content=rendered_html, accion="guardar")
-        demo_url_publica = sync_res.get("demo_url", f"{obtener_base_github_pages()}/{slug}/")
+        sync_res = await asyncio.to_thread(sincronizar_cloudflare_pages, slug=slug, html_content=rendered_html, accion="guardar")
+        demo_url_publica = sync_res.get("demo_url", f"{obtener_base_demos_publica()}/{slug}/")
     except Exception as e:
-        print(f"[GitHub Pages Sync Error] {e}")
-        demo_url_publica = f"{obtener_base_github_pages()}/{slug}/"
+        print(f"[Cloudflare Pages Sync Error] {e}")
+        raise HTTPException(status_code=500, detail=f"La web se generó en local, pero falló el despliegue en Cloudflare Pages: {str(e)}")
 
     # Actualizar lead con metadatos de demo y fecha
     ahora = datetime.now()
@@ -2496,6 +2770,8 @@ async def generate_lead_web(osm_id: str, request: Request):
     target_lead["extraccion_fuente"] = res.get("extraccion_fuente", "curated_fallback")
     target_lead["extraccion_aviso"] = res.get("extraccion_aviso", "")
     target_lead["extraccion_exitosa"] = res.get("exito_real", False)
+    if res.get("telefono_detectado") and not target_lead.get("telefono"):
+        target_lead["telefono"] = res["telefono_detectado"]
     if res.get("web_info"):
         target_lead["web_info_extraida"] = res["web_info"]
     
@@ -2536,7 +2812,8 @@ async def generate_lead_web(osm_id: str, request: Request):
     if target_lead.get("tiene_web") and target_lead.get("web_detectada"):
         datos_presencia_pitch += f" | Web Oficial activa: {target_lead.get('web_detectada')}"
 
-    nuevo_pitch = verificar_y_redactar_pitch(
+    nuevo_pitch = await asyncio.to_thread(
+        verificar_y_redactar_pitch,
         nombre_negocio=target_lead.get("nombre", ""),
         datos_presencia=datos_presencia_pitch,
         ciudad=target_lead.get("ciudad", ""),
@@ -2558,8 +2835,7 @@ async def generate_lead_web(osm_id: str, request: Request):
             fresh_leads[target_idx] = target_lead
         else:
             fresh_leads.append(target_lead)
-        with open(LEADS_FILE, "w", encoding="utf-8") as f:
-            json.dump(fresh_leads, f, ensure_ascii=False, indent=2)
+        guardar_leads_db(fresh_leads)
 
     return {
         "status": "ok",
@@ -2633,12 +2909,11 @@ def delete_lead_demo(osm_id: str):
             target_lead["mensaje_seguimiento"] = re.sub(r"https?://[^\s]+/demos/[^\s]+", "", target_lead["mensaje_seguimiento"]).replace("  ", " ").strip()
 
         leads[target_idx] = target_lead
-        with open(LEADS_FILE, "w", encoding="utf-8") as f:
-            json.dump(leads, f, ensure_ascii=False, indent=2)
+        guardar_leads_db(leads)
 
         return {
             "status": "ok",
-            "message": f"Web demo de '{target_lead.get('nombre')}' eliminada correctamente de GitHub Pages.",
+            "message": f"Web demo de '{target_lead.get('nombre')}' eliminada correctamente de Cloudflare Pages.",
             "lead": target_lead
         }
 
@@ -2669,10 +2944,9 @@ def cleanup_all_demos():
                 l["mensaje_seguimiento"] = re.sub(r"https?://[^\s]+/instaleads/[^\s]+", "", l["mensaje_seguimiento"]).replace("  ", " ").strip()
                 l["mensaje_seguimiento"] = re.sub(r"https?://[^\s]+/demos/[^\s]+", "", l["mensaje_seguimiento"]).replace("  ", " ").strip()
 
-        with open(LEADS_FILE, "w", encoding="utf-8") as f:
-            json.dump(leads, f, ensure_ascii=False, indent=2)
+        guardar_leads_db(leads)
 
-        return {"status": "ok", "message": "Se han eliminado todas las demos de GitHub Pages correctamente."}
+        return {"status": "ok", "message": "Se han eliminado todas las demos de Cloudflare Pages correctamente."}
 
 
 @app.post("/leads/{osm_id}/verificar-web")
@@ -2753,8 +3027,7 @@ def verificar_web_lead(osm_id: str):
             target_lead["gemini_razon"] = f"Web oficial activa detectada ({web_encontrada}). Propuesta adaptada a rediseño mobile-first."
 
             leads[target_idx] = target_lead
-            with open(LEADS_FILE, "w", encoding="utf-8") as f:
-                json.dump(leads, f, ensure_ascii=False, indent=2)
+            guardar_leads_db(leads)
 
             return {
                 "status": "ok",
@@ -2779,10 +3052,11 @@ class PitchSaveRequest(BaseModel):
     mensaje_seguimiento: Optional[str] = ""
     enfoque_pitch: Optional[str] = None
     web_detectada: Optional[str] = None
+    telefono: Optional[str] = None
 
 
 class CambiarPitchRequest(BaseModel):
-    enfoque: str = "sin_web"  # "sin_web" o "con_web"
+    enfoque: str = "sin_web"  # "sin_web", "con_web" o "waas_mrr"
     descartar_web: bool = False
     regenerar_ia: bool = False
     nueva_web: Optional[str] = None
@@ -2847,7 +3121,8 @@ def cambiar_enfoque_pitch(osm_id: str, req: CambiarPitchRequest):
                 ciudad=ciudad,
                 demo_url=demo_url,
                 tiene_ig=tiene_ig,
-                web_existente=web_existente
+                web_existente=web_existente,
+                enfoque=req.enfoque,
             )
             mensaje_dm = res_pitch.get("mensaje_dm_sugerido", "")
             mensaje_seguimiento = res_pitch.get("mensaje_seguimiento", "")
@@ -2856,7 +3131,8 @@ def cambiar_enfoque_pitch(osm_id: str, req: CambiarPitchRequest):
                 nombre_negocio=nombre,
                 demo_url=demo_url,
                 tiene_ig=tiene_ig,
-                web_existente=web_existente
+                web_existente=web_existente,
+                enfoque=req.enfoque,
             )
             mensaje_dm = plantilla["mensaje_dm"]
             mensaje_seguimiento = plantilla["mensaje_seguimiento"]
@@ -2866,8 +3142,7 @@ def cambiar_enfoque_pitch(osm_id: str, req: CambiarPitchRequest):
         target_lead["enfoque_pitch"] = req.enfoque
 
         leads[target_idx] = target_lead
-        with open(LEADS_FILE, "w", encoding="utf-8") as f:
-            json.dump(leads, f, ensure_ascii=False, indent=2)
+        guardar_leads_db(leads)
 
         return {
             "status": "ok",
@@ -2893,8 +3168,9 @@ def save_lead_pitch(osm_id: str, req: PitchSaveRequest):
                     l["enfoque_pitch"] = req.enfoque_pitch
                 if req.web_detectada is not None:
                     l["web_detectada"] = req.web_detectada.strip()
-                with open(LEADS_FILE, "w", encoding="utf-8") as f:
-                    json.dump(leads, f, ensure_ascii=False, indent=2)
+                if req.telefono is not None:
+                    l["telefono"] = req.telefono.strip()
+                guardar_leads_db(leads)
                 return {"status": "ok", "lead": l}
     raise HTTPException(status_code=404, detail="Lead no encontrado.")
 
@@ -2907,11 +3183,19 @@ def update_lead_status(osm_id: str, req: StatusUpdateRequest):
         for l in leads:
             if str(l.get("osm_id")) == str(osm_id):
                 l["estado"] = req.estado
-                if req.estado in ("DM Enviado", "Email Enviado") and not l.get("fecha_contacto"):
+                if req.telefono is not None and req.telefono.strip():
+                    l["telefono"] = req.telefono.strip()
+                if req.estado in ("DM Enviado", "WhatsApp Enviado", "Email Enviado") and not l.get("fecha_contacto"):
                     l["fecha_contacto"] = datetime.now(timezone.utc).isoformat()
-                    l["canal_contacto"] = "Instagram DM" if "DM" in req.estado else "Email"
-                with open(LEADS_FILE, "w", encoding="utf-8") as f:
-                    json.dump(leads, f, ensure_ascii=False, indent=2)
+                    if req.canal_contacto:
+                        l["canal_contacto"] = req.canal_contacto
+                    elif "WhatsApp" in req.estado:
+                        l["canal_contacto"] = "WhatsApp"
+                    elif "Email" in req.estado:
+                        l["canal_contacto"] = "Email"
+                    else:
+                        l["canal_contacto"] = "Instagram DM"
+                guardar_leads_db(leads)
                 return {"status": "ok", "lead": l}
     raise HTTPException(status_code=404, detail="Lead no encontrado.")
 
@@ -2926,8 +3210,7 @@ def simulate_lead_time(osm_id: str):
                 hace_50h = datetime.now(timezone.utc) - timedelta(hours=50)
                 l["fecha_contacto"] = hace_50h.isoformat()
                 l["estado"] = "DM Enviado"
-                with open(LEADS_FILE, "w", encoding="utf-8") as f:
-                    json.dump(leads, f, ensure_ascii=False, indent=2)
+                guardar_leads_db(leads)
                 return {"status": "ok", "mensaje": "Simuladas 50 horas para el lead.", "lead": l}
     raise HTTPException(status_code=404, detail="Lead no encontrado.")
 
@@ -2973,16 +3256,20 @@ def send_lead_email(osm_id: str, req: EmailSendRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error al enviar correo por Gmail SMTP: {str(e)}")
 
-    # Actualizar estado y fecha en el CRM
-    target_lead["email"] = email_limpio
-    target_lead["estado"] = "Email Enviado"
-    if not target_lead.get("fecha_contacto"):
-        target_lead["fecha_contacto"] = datetime.now(timezone.utc).isoformat()
-    target_lead["canal_contacto"] = "Email"
-
-    leads[target_idx] = target_lead
-    with open(LEADS_FILE, "w", encoding="utf-8") as f:
-        json.dump(leads, f, ensure_ascii=False, indent=2)
+    # Actualizar estado y fecha en el CRM bajo lock atómico
+    with leads_lock:
+        fresh_leads = leer_leads_guardados()
+        for idx, l in enumerate(fresh_leads):
+            if str(l.get("osm_id")) == str(osm_id):
+                l["email"] = email_limpio
+                l["estado"] = "Email Enviado"
+                if not l.get("fecha_contacto"):
+                    l["fecha_contacto"] = datetime.now(timezone.utc).isoformat()
+                l["canal_contacto"] = "Email"
+                target_lead = l
+                fresh_leads[idx] = l
+                break
+        guardar_leads_db(fresh_leads)
 
     return {
         "status": "ok",
@@ -3032,12 +3319,12 @@ def ejecutar_despliegue_github_pages() -> dict:
 
                 leads_actualizados += 1
 
-        with open(LEADS_FILE, "w", encoding="utf-8") as f:
-            json.dump(leads, f, ensure_ascii=False, indent=2)
+        with leads_lock:
+            guardar_leads_db(leads)
 
         return {
             "status": "ok",
-            "mensaje": "¡Demos publicadas con éxito en GitHub Pages!",
+            "mensaje": "¡Demos publicadas con éxito en Cloudflare Pages!",
             "github_pages_url": gh_pages_base,
             "demos_actualizadas": leads_actualizados
         }
@@ -3060,7 +3347,7 @@ def redirect_to_demo(osm_id: str):
     for l in leads:
         if str(l.get("osm_id")) == str(osm_id) and l.get("demo_slug"):
             demo_url = l.get("demo_url_publica") or l.get("demo_url_absoluta") or f"{obtener_base_github_pages()}/{l['demo_slug']}/"
-            return HTMLResponse(content=f'<script>window.location.href="{demo_url}";</script>')
+            return RedirectResponse(url=demo_url, status_code=307)
     raise HTTPException(status_code=404, detail="Demo aún no generada para este lead.")
 
 
@@ -3119,6 +3406,6 @@ def export_leads_csv():
 if __name__ == "__main__":
     import uvicorn
     port = int(os.getenv("PORT", 8085))
-    host = os.getenv("HOST", "0.0.0.0")
+    host = os.getenv("HOST", "127.0.0.1")
     print(f"Iniciando InstaLeads AI en http://{host}:{port}")
     uvicorn.run("app:app", host=host, port=port, reload=True)

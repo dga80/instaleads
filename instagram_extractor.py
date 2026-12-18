@@ -1,6 +1,7 @@
 import os
 import re
 import json
+import time
 import requests
 from pathlib import Path
 from typing import Dict, Any, List, Optional
@@ -8,6 +9,7 @@ from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
+APIFY_CACHE_DIR = BASE_DIR / "data" / "apify_cache"
 
 import urllib.parse
 
@@ -490,25 +492,79 @@ def generar_datos_instagram_mock(nombre_negocio: str, categoria: str, ciudad: st
         "aviso_extraccion": f"No se pudieron extraer fotos reales de Instagram (@{handle or nombre_negocio}). Se ha generado la web con fotos de catálogo temáticas adaptadas a {categoria}."
     }
 
+def _cache_path_apify(username: str) -> Path:
+    safe = re.sub(r"[^a-zA-Z0-9_.-]", "_", (username or "").strip().lower())
+    return APIFY_CACHE_DIR / f"{safe}.json"
+
+
+def _leer_cache_apify(username: str, ttl_hours: int = 3) -> Optional[Dict[str, Any]]:
+    if not username:
+        return None
+    cpath = _cache_path_apify(username)
+    if not cpath.exists():
+        return None
+    try:
+        payload = json.loads(cpath.read_text(encoding="utf-8"))
+        cached_at = float(payload.get("cached_at") or 0)
+        if (time.time() - cached_at) > (ttl_hours * 3600):
+            return None
+        datos = payload.get("data")
+        if isinstance(datos, dict) and datos.get("posts"):
+            out = dict(datos)
+            out["desde_cache"] = True
+            return out
+    except Exception as e:
+        print(f"[Apify Cache Read Warning] {e}")
+    return None
+
+
+def _guardar_cache_apify(username: str, datos: Dict[str, Any]) -> None:
+    if not username or not isinstance(datos, dict) or not datos.get("posts"):
+        return
+    try:
+        APIFY_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        cpath = _cache_path_apify(username)
+        tmp_path = cpath.with_suffix(".json.tmp")
+        tmp_path.write_text(
+            json.dumps({"cached_at": time.time(), "username": username, "data": datos}, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        os.replace(tmp_path, cpath)
+    except Exception as e:
+        print(f"[Apify Cache Write Warning] {e}")
+
+
 def obtener_datos_completos_instagram(
     handle_or_url: str,
     nombre_negocio: str,
     categoria: str,
-    ciudad: str
+    ciudad: str,
+    force_refresh: bool = False,
 ) -> Dict[str, Any]:
     """
-    Intenta extraer datos reales mediante Apify si hay token configurado.
-    Si no hay token o la extracción falla, recurre a datos curados de alta calidad
-    adaptados al nicho y notifica con un aviso transparente.
+    Intenta obtener datos reales de Instagram priorizando la caché local en disco (TTL 3 horas por defecto,
+    ya que las URLs firmadas del CDN de Meta caducan en pocas horas) para evitar pagar dos veces por el
+    mismo perfil en Apify al regenerar o cambiar de plantilla en una sesión.
     """
     handle = normalizar_handle(handle_or_url)
-    apify_token = os.getenv("APIFY_TOKEN") or os.getenv("APIFY_API_KEY", "").strip()
+    apify_token = (os.getenv("APIFY_TOKEN") or os.getenv("APIFY_API_KEY") or "").strip()
+    try:
+        ttl_hours = int(os.getenv("APIFY_CACHE_TTL_HOURS", "3") or 3)
+    except ValueError:
+        ttl_hours = 3
 
-    if apify_token and handle:
+    if handle and not force_refresh:
+        cached = _leer_cache_apify(handle, ttl_hours=ttl_hours)
+        if cached:
+            print(f"[Instagram Extractor] ⚡ Cache hit local para @{handle} (0 créditos Apify).")
+            return cached
+
+    if apify_token and "tu_" not in apify_token and handle:
         print(f"[Instagram Extractor] Consultando Apify para @{handle}...")
         datos = extraer_con_apify(handle, apify_token)
         if datos and datos.get("posts"):
-            print(f"[Instagram Extractor] ✓ Obtenidos {len(datos['posts'])} posts y perfil real vía Apify.")
+            _guardar_cache_apify(handle, datos)
+            print(f"[Instagram Extractor] ✓ Obtenidos {len(datos['posts'])} posts y perfil real vía Apify (guardado en caché).")
             return datos
         else:
             print(f"[Instagram Extractor] ⚠️ Apify no devolvió publicaciones para @{handle}. Activando fallback curado.")

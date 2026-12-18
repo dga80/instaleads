@@ -6,6 +6,13 @@
   <title>{{ negocio.nombre }} | Panadería Artesanal & Pâtisserie en {{ negocio.ciudad }}</title>
   <meta name="description" content="{{ web.subtitulo or (negocio.nombre ~ ' en ' ~ negocio.ciudad ~ '. Pan de masa madre, croissants artesanos de mantequilla, tartas personalizadas y bollería recién horneada.') }}"/>
   
+  <meta name="robots" content="noindex, nofollow"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:title" content="{{ negocio.nombre }} | Panadería Artesanal & Pâtisserie en {{ negocio.ciudad }}"/>
+  <meta property="og:description" content="{{ web.subtitulo or (negocio.nombre ~ ' en ' ~ negocio.ciudad ~ '. Pan de masa madre, croissants artesanos y bollería recién horneada.') }}"/>
+  {% if negocio.demo_public_url %}<meta property="og:url" content="{{ negocio.demo_public_url }}"/>{% endif %}
+  {% if negocio.og_image_url %}<meta property="og:image" content="{{ negocio.og_image_url }}"/>{% endif %}
+
   <!-- Favicon -->
   <link rel="icon" type="image/jpeg" href="{{ ig.avatar_url or ig.avatar or 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=96&q=80' }}"/>
   
@@ -857,5 +864,6 @@
   })();
 </script>
 
+{% include '_proposal_cta_and_tracking.html' %}
 </body>
 </html>

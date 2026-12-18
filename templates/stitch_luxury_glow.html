@@ -6,6 +6,13 @@
   <title>{{ negocio.nombre }} | {{ negocio.categoria_clean or 'Centro de Estética & Belleza' }} en {{ negocio.ciudad }}</title>
   <meta name="description" content="{{ web.subtitulo or (negocio.nombre ~ ' en ' ~ negocio.ciudad ~ '. Cita previa, tratamientos de belleza y cuidado personalizado.') }}"/>
   
+  <meta name="robots" content="noindex, nofollow"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:title" content="{{ negocio.nombre }} | {{ negocio.categoria_clean or 'Centro de Estética & Belleza' }} en {{ negocio.ciudad }}"/>
+  <meta property="og:description" content="{{ web.subtitulo or (negocio.nombre ~ ' en ' ~ negocio.ciudad ~ '. Cita previa, tratamientos de belleza y cuidado personalizado.') }}"/>
+  {% if negocio.demo_public_url %}<meta property="og:url" content="{{ negocio.demo_public_url }}"/>{% endif %}
+  {% if negocio.og_image_url %}<meta property="og:image" content="{{ negocio.og_image_url }}"/>{% endif %}
+
   <!-- Favicon -->
   <link rel="icon" type="image/jpeg" href="{{ ig.avatar_url or ig.avatar or 'https://images.unsplash.com/photo-1560066984-138dadb4c035?w=96&q=80' }}"/>
   
@@ -631,5 +638,6 @@
   }
 </script>
 
+{% include '_proposal_cta_and_tracking.html' %}
 </body>
 </html>

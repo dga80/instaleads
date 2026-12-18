@@ -1,11 +1,11 @@
 """
-Servicio centralizado de Google Gemini con soporte para la última versión (gemini-3.8-flash)
-y desescalado automático (cascade fallback) entre versiones si un modelo no responde o tiene saturación.
+Servicio centralizado de Google Gemini con soporte para la última versión (gemini-3.8-flash),
+reutilización de cliente HTTP y desescalado automático con circuit-breaker (cooldown) entre versiones
+para evitar reintentos fallidos repetidos en bucle.
 """
 
 import os
-import re
-import json
+import time
 from typing import Tuple, Optional, Any, Dict
 from dotenv import load_dotenv
 
@@ -14,28 +14,52 @@ try:
     from google.genai import types
     HAS_GENAI = True
 except ImportError:
+    genai = None
+    types = None
     HAS_GENAI = False
 
-# Cascada de modelos por orden de prioridad (de más reciente a versiones previas)
+# Cascada de modelos verificados por orden de prioridad
 GEMINI_MODELS_CASCADE = [
-    "gemini-3.8-flash",       # Gemini 3.8 Flash (Latest)
-    "gemini-3.7-flash",       # Gemini 3.7 Flash
-    "gemini-3.5-flash",       # Gemini 3.5 Flash
-    "gemini-2.5-flash",       # Gemini 2.5 Flash
-    "gemini-flash-latest",    # Alias oficial Gemini Flash Latest
+    "gemini-3.8-flash",
+    "gemini-3.7-flash",
+    "gemini-3.5-flash",
+    "gemini-2.5-flash",
+    "gemini-flash-latest",
 ]
 
+_CLIENT_CACHE: Dict[str, Any] = {"api_key": None, "client": None}
+_MODEL_COOLDOWN_UNTIL: Dict[str, float] = {}
+
+
 def obtener_cliente_gemini():
-    """Obtiene una instancia del cliente oficial google-genai si la API key está configurada."""
-    load_dotenv(override=True)
+    """Obtiene y reutiliza una instancia del cliente oficial google-genai si la API key está configurada."""
+    if _CLIENT_CACHE["client"] is None:
+        load_dotenv(override=True)
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not HAS_GENAI or not api_key or api_key == "tu_api_key_aqui":
         return None
+    if _CLIENT_CACHE["client"] is not None and _CLIENT_CACHE["api_key"] == api_key:
+        return _CLIENT_CACHE["client"]
     try:
-        return genai.Client(api_key=api_key)
+        client = genai.Client(api_key=api_key)
+        _CLIENT_CACHE["api_key"] = api_key
+        _CLIENT_CACHE["client"] = client
+        return client
     except Exception as e:
         print(f"[Aviso Gemini] Error al inicializar cliente: {e}")
         return None
+
+
+def _registrar_fallo_modelo(modelo: str, error: Exception) -> None:
+    """Aplica circuit-breaker temporal al modelo según el tipo de fallo para no repetir timeouts/404 en bucle."""
+    err_upper = str(error).upper()
+    now = time.time()
+    if any(k in err_upper for k in ("404", "NOT_FOUND", "INVALID_ARGUMENT", "PERMISSION_DENIED")):
+        _MODEL_COOLDOWN_UNTIL[modelo] = now + 3600.0
+    elif any(k in err_upper for k in ("429", "503", "RESOURCE_EXHAUSTED", "UNAVAILABLE", "DEADLINE_EXCEEDED", "TIMEOUT")):
+        _MODEL_COOLDOWN_UNTIL[modelo] = now + 60.0
+    else:
+        _MODEL_COOLDOWN_UNTIL[modelo] = now + 30.0
 
 
 def generar_con_gemini_cascade(
@@ -45,12 +69,8 @@ def generar_con_gemini_cascade(
     formato_json: bool = False
 ) -> Tuple[Optional[str], Optional[str]]:
     """
-    Ejecuta una consulta contra Gemini intentando primero la versión más reciente (gemini-3.8-flash).
-    Si el modelo experimenta alta demanda (503 UNAVAILABLE), límite de cuota (429) o timeout,
-    desescala ordenadamente a las siguientes versiones disponibles:
-    gemini-3.8-flash -> gemini-3.7-flash -> gemini-3.5-flash -> gemini-2.5-flash -> gemini-flash-latest.
-    
-    Retorna (texto_respuesta, modelo_utilizado). Si todos fallan o no hay conexión, retorna (None, None).
+    Ejecuta una consulta contra Gemini saltando instantáneamente modelos en cooldown (circuit-breaker).
+    Retorna (texto_respuesta, modelo_utilizado) o (None, None) si ninguno responde.
     """
     if cliente is None:
         cliente = obtener_cliente_gemini()
@@ -64,7 +84,13 @@ def generar_con_gemini_cascade(
             kwargs["response_mime_type"] = "application/json"
         config = types.GenerateContentConfig(**kwargs)
 
-    for modelo in GEMINI_MODELS_CASCADE:
+    now = time.time()
+    modelos_disponibles = [m for m in GEMINI_MODELS_CASCADE if now >= _MODEL_COOLDOWN_UNTIL.get(m, 0.0)]
+    if not modelos_disponibles:
+        # Si todos están en enfriamiento corto simultáneo, probar un único modelo estable de respaldo
+        modelos_disponibles = ["gemini-2.5-flash"]
+
+    for modelo in modelos_disponibles:
         try:
             res = cliente.models.generate_content(
                 model=modelo,
@@ -72,23 +98,28 @@ def generar_con_gemini_cascade(
                 config=config
             )
             if res and res.text:
+                _MODEL_COOLDOWN_UNTIL.pop(modelo, None)
                 return res.text.strip(), modelo
         except Exception as e:
-            # Capturar errores comunes: 503 UNAVAILABLE, 429 RESOURCE_EXHAUSTED, etc.
-            print(f"[Gemini Desescalado] Modelo '{modelo}' no respondió ({e}). Desescalando a la siguiente versión...")
+            _registrar_fallo_modelo(modelo, e)
+            print(f"[Gemini Circuit-Breaker] Modelo '{modelo}' en enfriamiento tras fallo ({e}). Pasando al siguiente...")
             continue
 
-    print("[Gemini Error Crítico] Se probaron todas las versiones de la cascada y ninguna respondió.")
+    print("[Gemini Error Crítico] Ningún modelo disponible de la cascada respondió.")
     return None, None
 
 
 def obtener_estado_gemini() -> Dict[str, Any]:
-    """Retorna información sobre la disponibilidad de Gemini y la configuración de modelos."""
+    """Retorna información sobre la disponibilidad de Gemini y el estado del circuit-breaker."""
     cliente = obtener_cliente_gemini()
     configurado = cliente is not None
+    now = time.time()
+    en_cooldown = [m for m, ts in _MODEL_COOLDOWN_UNTIL.items() if ts > now]
+    activos = [m for m in GEMINI_MODELS_CASCADE if m not in en_cooldown]
     return {
         "configurado": configurado,
-        "modelo_primario": GEMINI_MODELS_CASCADE[0],
+        "modelo_primario": activos[0] if activos else GEMINI_MODELS_CASCADE[0],
         "cascada": GEMINI_MODELS_CASCADE,
+        "modelos_en_cooldown": en_cooldown,
         "sdk_instalado": HAS_GENAI
     }
