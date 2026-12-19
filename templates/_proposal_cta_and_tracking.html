@@ -2,17 +2,17 @@
 <style>
   #il-proposal-bar {
     position: fixed;
-    left: 10px;
-    right: 10px;
-    bottom: 76px;
+    left: 0;
+    right: 0;
+    top: 0;
     z-index: 9990;
-    background: rgba(11, 15, 25, 0.94);
+    background: rgba(11, 15, 25, 0.96);
     -webkit-backdrop-filter: blur(14px);
     backdrop-filter: blur(14px);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 14px;
-    padding: 10px 12px;
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 0 0 12px 12px;
+    padding: calc(8px + var(--sat, env(safe-area-inset-top, 0px))) 12px 8px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     color: #f8fafc;
     display: flex;
@@ -22,11 +22,15 @@
   }
   @media (min-width: 1024px) {
     #il-proposal-bar {
+      top: auto;
       left: auto;
       right: 20px;
       bottom: 20px;
-      width: 400px;
+      width: 420px;
       max-width: calc(100vw - 40px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: 10px 12px;
     }
   }
   #il-proposal-bar .il-left {
@@ -46,6 +50,8 @@
   }
   #il-proposal-bar .il-text {
     min-width: 0;
+    flex: 1;
+    overflow: hidden;
   }
   #il-proposal-bar .il-title {
     font-size: 12px;
@@ -54,7 +60,15 @@
     color: #f8fafc;
     white-space: nowrap;
     overflow: hidden;
-    text-overflow: ellipsis;
+  }
+  #il-proposal-bar .il-marquee {
+    display: inline-block;
+    padding-left: 100%;
+    animation: il-marquee 12s linear infinite;
+  }
+  @keyframes il-marquee {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-100%); }
   }
   #il-proposal-bar .il-sub {
     font-size: 11px;
@@ -114,7 +128,7 @@
   <div class="il-left">
     <span class="il-dot" aria-hidden="true"></span>
     <div class="il-text">
-      <div class="il-title">Propuesta para {{ negocio.nombre }}</div>
+      <div class="il-title"><span class="il-marquee">Propuesta para {{ negocio.nombre }}, contacta por WhatsApp y hablamos</span></div>
       <div class="il-sub">{{ propuesta.oferta_resumen if propuesta is defined else 'Lista en 48h · Dominio + mantenimiento incluido' }}</div>
     </div>
   </div>
@@ -122,8 +136,7 @@
     <a id="il-proposal-cta"
        href="{{ propuesta.cta_url if propuesta is defined else 'https://dga-creative.netlify.app/' }}"
        target="_blank"
-       rel="noopener noreferrer">Activar web &rarr;</a>
-    <button type="button" id="il-proposal-close" aria-label="Ocultar aviso">&#10005;</button>
+       rel="noopener noreferrer">¿Hablamos? &rarr;</a>
   </div>
 </div>
 
@@ -134,21 +147,18 @@
   var trackingUrl = (bar.getAttribute('data-tracking-url') || '').replace(/\/+$/, '');
   var slug = bar.getAttribute('data-slug') || '';
 
-  try {
-    if (slug && sessionStorage.getItem('il_hide_cta_' + slug) === '1') {
-      bar.style.display = 'none';
+  function syncBodyOffset() {
+    var hdr = document.querySelector('header');
+    if (window.innerWidth >= 1024) {
+      document.body.style.paddingTop = '';
+      if (hdr) hdr.style.paddingTop = '';
+    } else {
+      document.body.style.paddingTop = bar.offsetHeight + 'px';
+      if (hdr) hdr.style.paddingTop = '0px';
     }
-  } catch (e) {}
-
-  var closeBtn = document.getElementById('il-proposal-close');
-  if (closeBtn) {
-    closeBtn.addEventListener('click', function () {
-      bar.style.display = 'none';
-      try {
-        if (slug) sessionStorage.setItem('il_hide_cta_' + slug, '1');
-      } catch (e) {}
-    });
   }
+  syncBodyOffset();
+  window.addEventListener('resize', syncBodyOffset);
 
   var host = window.location.hostname || '';
   var qs = window.location.search || '';

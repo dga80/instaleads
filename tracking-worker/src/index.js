@@ -32,7 +32,7 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname.startsWith("/_api/") ? url.pathname.slice(5) : url.pathname;
 
-    if (request.method === "OPTIONS" && (path === "/t" || path === "/stats" || path === "/health")) {
+    if (request.method === "OPTIONS" && (path === "/t" || path === "/stats" || path === "/reset" || path === "/health")) {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
 
@@ -104,6 +104,26 @@ export default {
 
       console.log(JSON.stringify({ type: "track", event, slug, country }));
       return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
+
+    if (request.method === "POST" && path === "/reset") {
+      const auth = request.headers.get("authorization") || "";
+      const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+      const valid = await timingSafeTokenEqual(token, env.TRACKING_READ_KEY || "");
+      if (!valid) {
+        return jsonResponse({ error: "Unauthorized" }, 401);
+      }
+      let slug = "";
+      try {
+        const body = await request.json();
+        slug = String(body.slug || "").trim().toLowerCase();
+      } catch {}
+      if (slug) {
+        await env.DB.prepare("DELETE FROM demo_stats WHERE slug = ?1").bind(slug).run();
+      } else {
+        await env.DB.prepare("DELETE FROM demo_stats").run();
+      }
+      return jsonResponse({ status: "ok", reset: slug || "all" }, 200);
     }
 
     if (request.method === "GET" && path === "/stats") {

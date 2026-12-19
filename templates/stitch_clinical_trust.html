@@ -102,7 +102,7 @@
   <div class="max-w-7xl mx-auto px-4 sm:px-6 h-18 flex items-center justify-between gap-4">
     
     <!-- Identidad de Marca -->
-    <a href="#inicio" class="flex items-center gap-3 shrink-0 group">
+    <a href="#inicio" class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 group">
       {% if ig.avatar_url or ig.avatar %}
       <div class="w-10 h-10 rounded-xl overflow-hidden border border-sky-400/30 group-hover:border-sky-400 transition-colors shadow-md shrink-0">
         <img src="{{ ig.avatar_url or ig.avatar }}" alt="{{ negocio.nombre }}" class="w-full h-full object-cover"/>
@@ -112,13 +112,13 @@
         {{ ((negocio.nombre or 'CL')[:2])|upper }}
       </div>
       {% endif %}
-      <div class="flex flex-col">
-        <span class="font-display font-bold text-base sm:text-lg text-white tracking-tight leading-tight group-hover:text-sky-300 transition-colors truncate max-w-[160px] sm:max-w-[220px] md:max-w-none">
+      <div class="flex flex-col min-w-0">
+        <span class="font-display font-bold text-base sm:text-lg text-white tracking-tight leading-tight group-hover:text-sky-300 transition-colors truncate">
           {{ negocio.nombre }}
         </span>
-        <span class="text-xs text-sky-400 font-medium flex items-center gap-1">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-          Centro Sanitario • Registro Colegiado
+        <span class="text-[11px] sm:text-xs text-sky-400 font-medium flex items-center gap-1 truncate">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+          <span class="truncate">Centro Sanitario • Registro Colegiado</span>
         </span>
       </div>
     </a>
@@ -156,8 +156,8 @@
 </header>
 
 <!-- Menú Desplegable Móvil -->
-<div id="mobile-menu" class="hidden lg:hidden fixed inset-0 z-50 bg-[#080D1A]/95 backdrop-blur-xl flex flex-col p-6 space-y-6 pt-24 border-b border-sky-500/20">
-  <button id="close-menu-btn" class="absolute top-6 right-6 p-2 rounded-xl bg-white/5 text-slate-300 hover:text-white" aria-label="Cerrar menú">
+<div id="mobile-menu" class="hidden lg:hidden fixed inset-0 z-40 bg-[#080D1A]/95 backdrop-blur-xl flex flex-col p-6 space-y-6 pt-36 border-b border-sky-500/20">
+  <button id="close-menu-btn" class="absolute top-28 right-6 p-2 rounded-xl bg-white/5 text-slate-300 hover:text-white" aria-label="Cerrar menú">
     <span class="material-symbols-outlined text-2xl">close</span>
   </button>
   <nav class="flex flex-col gap-4 text-lg font-semibold text-slate-200">

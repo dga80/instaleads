@@ -217,9 +217,19 @@
           </button>
         </div>
 
+        <!-- Secondary Action: Auditar Webs (Caídas / Antiguas) -->
+        <button id="btn-audit-webs" onclick="auditarWebsMasivo(this)" class="px-2.5 py-1 rounded-md hairline-all bg-white dark:bg-white/5 hover:bg-neutral-50 dark:hover:bg-white/10 text-mac-textPrimary text-[11px] font-medium transition active:scale-95 flex items-center space-x-1 shadow-subtle" title="Comprobar si las webs de los leads están caídas, en parking o son antiguas">
+          <span>🔍 Auditar Webs</span>
+        </button>
+
         <!-- Secondary Action: Sincronizar Visitas -->
         <button id="btn-sync-tracking" onclick="sincronizarTrackingManual(this)" class="px-2.5 py-1 rounded-md hairline-all bg-white dark:bg-white/5 hover:bg-neutral-50 dark:hover:bg-white/10 text-mac-textPrimary text-[11px] font-medium transition active:scale-95 flex items-center space-x-1 shadow-subtle" title="Sincronizar aperturas y clics CTA desde Cloudflare D1">
           <span>↻ Visitas</span>
+        </button>
+
+        <!-- Secondary Action: Resetear Visitas -->
+        <button id="btn-reset-tracking" onclick="resetearVistasDemos(this)" class="px-2.5 py-1 rounded-md hairline-all bg-white dark:bg-white/5 hover:bg-rose-500/10 text-mac-textPrimary hover:text-rose-500 text-[11px] font-medium transition active:scale-95 flex items-center space-x-1 shadow-subtle" title="Poner a 0 todas las visualizaciones y clics CTA">
+          <span>↺ Resetear Vistas</span>
         </button>
 
         <!-- Secondary Action: Exportar CSV -->
@@ -1449,9 +1459,30 @@
         const ctaHtml = cta > 0
           ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30 text-[9.5px] font-mono font-bold" title="Clics en Activar web">🔥 ${cta} CTA</span>`
           : '';
-        return `<div class="flex items-center justify-center gap-1 mt-1 flex-wrap"><span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-500/30 text-[9.5px] font-mono font-semibold" title="${lastTxt}">👁️ ${views} vista${views === 1 ? '' : 's'}</span>${ctaHtml}</div>`;
+        return `<div class="flex items-center justify-center gap-1 mt-1 flex-wrap"><span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-500/30 text-[9.5px] font-mono font-semibold" title="${lastTxt}">👁️ ${views} vista${views === 1 ? '' : 's'}</span>${ctaHtml}<button onclick="resetearVistasDemo('${lead.demo_slug}', this)" class="px-1 py-0.5 rounded bg-black/5 dark:bg-white/10 hover:bg-rose-500/20 text-mac-textSecondary hover:text-rose-400 text-[9.5px] font-mono transition" title="Resetear vistas de esta demo a 0">↺</button></div>`;
       }
       return `<div class="text-[9.5px] font-mono text-mac-textTertiary mt-0.5">👁️ Sin abrir aún</div>`;
+    }
+
+    async function resetearVistasDemo(slug, btnEl) {
+      if (!slug) return;
+      if (!confirm('¿Poner a 0 las visualizaciones de esta demo?')) return;
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = '⏳'; }
+      try {
+        const res = await fetch('/demos/stats/reset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slug })
+        });
+        if (res.ok) {
+          await cargarLeads();
+          mostrarToast('Vistas de la demo reseteadas a 0');
+        } else {
+          mostrarToast('No se pudieron resetear las vistas', true);
+        }
+      } catch (err) {
+        mostrarToast('Error de red al resetear vistas', true);
+      }
     }
 
     function normalizarTelefonoWA(rawTel) {
@@ -1459,6 +1490,49 @@
       if (digits.length < 9) return '';
       if (digits.length === 9 && /^[6789]/.test(digits)) return '34' + digits;
       return digits;
+    }
+
+    async function auditarWebsMasivo(btnEl) {
+      const orig = btnEl ? btnEl.innerHTML : '';
+      if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '<span>⏳ Auditando...</span>'; }
+      try {
+        const cid = (typeof campanaActivaId !== 'undefined' && campanaActivaId) ? `?campana_id=${encodeURIComponent(campanaActivaId)}` : '';
+        const res = await fetch(`/leads/audit-webs${cid}`, { method: 'POST' });
+        if (res.ok) {
+          const data = await res.json();
+          await cargarLeads();
+          mostrarToast(`Auditoría lista: ${data.caidas} caídas, ${data.antiguas} antiguas, ${data.activas} OK`);
+        } else {
+          mostrarToast('Error al auditar webs', true);
+        }
+      } catch (err) {
+        mostrarToast('Error de red al auditar webs', true);
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = orig; }
+      }
+    }
+
+    async function resetearVistasDemos(btnEl) {
+      if (!confirm('¿Seguro que quieres poner a 0 todas las visualizaciones y clics CTA?')) return;
+      const orig = btnEl ? btnEl.innerHTML : '';
+      if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '<span>⏳</span>'; }
+      try {
+        const res = await fetch('/demos/stats/reset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({})
+        });
+        if (res.ok) {
+          await cargarLeads();
+          mostrarToast('Visualizaciones reseteadas a 0');
+        } else {
+          mostrarToast('No se pudieron resetear las visualizaciones', true);
+        }
+      } catch (err) {
+        mostrarToast('Error de red al resetear visualizaciones', true);
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = orig; }
+      }
     }
 
     async function sincronizarTrackingManual(btnEl) {
@@ -1474,6 +1548,29 @@
         }
       } catch (err) {
         mostrarToast('Error de red al sincronizar visitas', true);
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = orig; }
+      }
+    }
+
+    async function resetearVistasDemos(btnEl) {
+      if (!confirm('¿Seguro que quieres poner a 0 todas las visualizaciones y clics CTA?')) return;
+      const orig = btnEl ? btnEl.innerHTML : '';
+      if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '<span>⏳</span>'; }
+      try {
+        const res = await fetch('/demos/stats/reset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({})
+        });
+        if (res.ok) {
+          await cargarLeads();
+          mostrarToast('Visualizaciones reseteadas a 0');
+        } else {
+          mostrarToast('No se pudieron resetear las visualizaciones', true);
+        }
+      } catch (err) {
+        mostrarToast('Error de red al resetear visualizaciones', true);
       } finally {
         if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = orig; }
       }
@@ -2044,11 +2141,17 @@
         const googleSearchUrl = lead.google_search_url || `https://www.google.com/search?q=${encodeURIComponent(lead.nombre + ' ' + (lead.ciudad || ''))}`;
         const googleMapsUrl = lead.google_maps_url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(lead.nombre + ' ' + (lead.ciudad || ''))}`;
 
-        const tieneWeb = lead.tiene_web || lead.web_detectada || lead.estado === "Tiene Web";
+        const webCaida = Boolean(lead.web_caida || lead.estado === "Web Caída");
+        const webAntigua = !webCaida && Boolean(lead.web_antigua || lead.estado === "Web Antigua");
+        const tieneWeb = !webCaida && (lead.tiene_web || lead.web_detectada || lead.estado === "Tiene Web" || webAntigua);
         const tieneIG = Boolean(lead.instagram_url || lead.instagram_handle);
 
         let prioridadBadge = '';
-        if (tieneIG && !tieneWeb) {
+        if (webCaida) {
+          prioridadBadge = `<span class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-medium bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/25" title="${escapeHtml(lead.web_error || 'La web registrada no responde')}">⚠️ Web Caída</span>`;
+        } else if (webAntigua) {
+          prioridadBadge = `<span class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-medium bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/25" title="${escapeHtml(lead.web_error || 'Web antigua o mejorable')}">🏚️ Web Antigua</span>`;
+        } else if (tieneIG && !tieneWeb) {
           prioridadBadge = `<span class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-medium bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20"><span class="w-1 h-1 rounded-full bg-amber-500"></span>Sin Web</span>`;
         } else if (tieneWeb) {
           prioridadBadge = `<span class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-medium bg-black/5 dark:bg-white/5 text-mac-textSecondary border border-black/5 dark:border-white/5">🌐 Con Web</span>`;
@@ -2061,12 +2164,23 @@
         let webBadgeHtml = '';
         if (lead.web_detectada) {
           const domDisplay = lead.web_detectada.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+          const webCss = webCaida
+            ? 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100 line-through'
+            : (webAntigua
+              ? 'bg-orange-50 text-orange-800 border-orange-200 hover:bg-orange-100'
+              : 'bg-green-50 text-green-800 border-green-200 hover:bg-green-100');
+          const webIcon = webCaida ? '⚠️' : (webAntigua ? '🏚️' : '🌐');
+          const webTitle = webCaida
+            ? `Web caída (${escapeHtml(lead.web_error || 'no responde')}): ${escapeHtml(lead.web_detectada)}`
+            : (webAntigua
+              ? `Web antigua (${escapeHtml(lead.web_error || 'mejorable')}): ${escapeHtml(lead.web_detectada)}`
+              : `Sitio Web Oficial: ${escapeHtml(lead.web_detectada)}`);
           webBadgeHtml = `
             <div class="mt-0.5">
               <a href="${lead.web_detectada}" target="_blank" rel="noopener noreferrer" 
-                 class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-green-50 text-green-800 border border-green-200 hover:bg-green-100 text-[10px] font-medium transition" title="Sitio Web Oficial: ${lead.web_detectada}">
-                <span>🌐</span>
-                <span class="truncate max-w-[130px]">${domDisplay}</span>
+                 class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded ${webCss} border text-[10px] font-medium transition" title="${webTitle}">
+                <span>${webIcon}</span>
+                <span class="truncate max-w-[130px]">${escapeHtml(domDisplay)}</span>
               </a>
             </div>
           `;
@@ -2132,6 +2246,16 @@
             label: "Sin Contactar",
             dot: "bg-neutral-400 dark:bg-neutral-500",
             pill: "bg-black/5 dark:bg-white/5 text-mac-textSecondary border border-black/10 dark:border-white/10"
+          },
+          "Web Caída": {
+            label: "⚠️ Web Caída",
+            dot: "bg-red-500 dark:bg-red-400",
+            pill: "bg-red-500/10 text-red-700 dark:text-red-300 border border-red-500/25"
+          },
+          "Web Antigua": {
+            label: "🏚️ Web Antigua",
+            dot: "bg-orange-500 dark:bg-orange-400",
+            pill: "bg-orange-500/10 text-orange-700 dark:text-orange-300 border border-orange-500/25"
           },
           "Tiene Web": {
             label: "Ya Tiene Web",
@@ -2220,7 +2344,7 @@
         if (isGenerating) {
           const isDone = activeJob.status === 'completed';
           webDemoCol = `
-            <div class="flex flex-col items-center justify-center min-w-[145px] max-w-[165px] space-y-1.5 mx-auto pointer-events-none p-1.5 rounded-lg bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/5 shadow-inner">
+            <div class="flex flex-col items-center justify-center w-full min-w-[145px] space-y-1.5 mx-auto pointer-events-none p-2 rounded-lg bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/5 shadow-inner">
               <div class="flex items-center justify-between w-full text-[10px]">
                 <span class="flex items-center gap-1.5 overflow-hidden text-mac-textPrimary font-medium">
                   ${isDone ? `
@@ -2478,7 +2602,7 @@
       { maxSec: 11.0, maxPct: 70, step: "🎨 Diseñando arquetipo Stitch & tokens..." },
       { maxSec: 16.0, maxPct: 86, step: "✨ Estructurando contenido con Gemini AI..." },
       { maxSec: 22.0, maxPct: 94, step: "⚡ Compilando web mobile-first & widgets..." },
-      { maxSec: 999,  maxPct: 98, step: "🚀 Sincronizando con GitHub Pages CDN..." }
+      { maxSec: 999,  maxPct: 98, step: "🚀 Sincronizando con Cloudflare Pages CDN..." }
     ];
 
     function calcularProgresoTrabajo(startTime) {

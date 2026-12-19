@@ -26,6 +26,7 @@ from pydantic import BaseModel
 
 from web_generator import generar_web_comercio, slugify
 from instagram_extractor import extraer_sitio_web_perfil
+from agent_api import create_agent_router
 from storage_sqlite import (
     init_db,
     leer_leads_db,
@@ -203,7 +204,7 @@ def sincronizar_cloudflare_pages(
 
         proc = subprocess.run(
             [
-                "npx", "--yes", "wrangler", "pages", "deploy", str(demos_dir),
+                "npx", "--yes", "wrangler@3", "pages", "deploy", str(demos_dir),
                 "--project-name", cf_project,
                 "--branch", "main",
                 "--commit-dirty=true",
@@ -1883,6 +1884,48 @@ def obtener_stats_tracking(force: bool = False) -> Dict[str, Dict[str, Any]]:
     return _tracking_cache["stats"]
 
 
+@app.post("/demos/stats/reset")
+async def reset_demo_stats(request: Request):
+    """Resetea las visualizaciones y clics CTA tanto en Cloudflare D1 como en la BD local."""
+    slug = ""
+    try:
+        if request.headers.get("content-type", "").startswith("application/json"):
+            body = await request.json()
+            slug = str(body.get("slug") or "").strip().lower()
+    except Exception:
+        pass
+
+    load_dotenv(override=True)
+    worker_url = (os.getenv("TRACKING_WORKER_URL", "").strip() or f"{obtener_base_demos_publica()}/_api").rstrip("/")
+    read_key = os.getenv("TRACKING_READ_KEY", "").strip()
+    if read_key and "tu_" not in read_key:
+        try:
+            requests.post(
+                f"{worker_url}/reset",
+                headers={"Authorization": f"Bearer {read_key}", "Content-Type": "application/json"},
+                json={"slug": slug} if slug else {},
+                timeout=4.0,
+            )
+        except Exception as e:
+            print(f"[Tracking Reset Warning] {e}")
+
+    _tracking_cache["ts"] = 0.0
+    _tracking_cache["stats"] = {}
+
+    leads = leer_leads_guardados()
+    updated = 0
+    for l in leads:
+        if not slug or str(l.get("demo_slug") or "").strip().lower() == slug:
+            if l.get("demo_views") or l.get("demo_cta_clicks"):
+                l["demo_views"] = 0
+                l["demo_cta_clicks"] = 0
+                updated += 1
+    if updated:
+        guardar_leads_db(leads)
+
+    return {"status": "ok", "reset": slug or "all", "updated_leads": updated}
+
+
 @app.get("/health")
 async def health_check():
     """Estado del servidor y verificación de la API de Gemini y SMTP."""
@@ -1911,12 +1954,184 @@ async def health_check():
     }
 
 
+def _auditar_calidad_web(url: str, timeout: float = 4.5) -> Dict[str, Any]:
+    """
+    Audita en vivo si una web:
+    1) Está caída / rota / en parking / en construcción (`caida=True`)
+    2) Funciona pero es antigua u obsoleta (`antigua=True`, con `score_obsolescencia` e `issues`)
+    3) Está activa y razonablemente moderna (`activa=True, caida=False, antigua=False`)
+    """
+    raw = (url or "").strip()
+    if not raw:
+        return {"activa": False, "caida": True, "antigua": False, "score_obsolescencia": 100, "motivo": "URL vacía", "issues": ["URL vacía"], "final_url": ""}
+    if not raw.startswith(("http://", "https://")):
+        raw = "https://" + raw
+
+    candidatos = [raw]
+    if raw.startswith("https://"):
+        candidatos.append("http://" + raw[len("https://"):])
+
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+    }
+    resp = None
+    ultimo_error = "No responde"
+    ssl_fallo = False
+    for try_url in candidatos:
+        try:
+            r = requests.get(try_url, headers=headers, timeout=timeout, allow_redirects=True, stream=True)
+            if r.status_code < 400 or r.status_code == 403:
+                resp = r
+                break
+            ultimo_error = f"HTTP {r.status_code}"
+            r.close()
+        except requests.exceptions.SSLError:
+            ssl_fallo = True
+            ultimo_error = "Error SSL"
+            continue
+        except requests.exceptions.ConnectionError as exc:
+            msg = str(exc).lower()
+            if "nodename" in msg or "name or service not known" in msg or "failed to resolve" in msg or "getaddrinfo" in msg:
+                ultimo_error = "Dominio no resuelve (DNS)"
+            else:
+                ultimo_error = "Conexión rechazada"
+        except requests.exceptions.Timeout:
+            ultimo_error = "Timeout"
+        except Exception:
+            ultimo_error = "Error de conexión"
+
+    if resp is None:
+        return {"activa": False, "caida": True, "antigua": False, "score_obsolescencia": 100, "motivo": ultimo_error, "issues": [ultimo_error], "final_url": ""}
+
+    # Leer primeros ~45 KB para inspeccionar señales sin descargar páginas pesadas
+    html = ""
+    try:
+        chunks = []
+        total = 0
+        for chunk in resp.iter_content(chunk_size=8192, decode_unicode=False):
+            if not chunk:
+                continue
+            chunks.append(chunk)
+            total += len(chunk)
+            if total >= 45000:
+                break
+        raw_bytes = b"".join(chunks)
+        html = raw_bytes.decode(resp.encoding or "utf-8", errors="ignore")
+    except Exception:
+        html = ""
+    finally:
+        final_url = str(getattr(resp, "url", "") or raw)
+        status_code = int(getattr(resp, "status_code", 200) or 200)
+        content_type = str(resp.headers.get("content-type", "") or "").lower()
+        resp.close()
+
+    if status_code == 403:
+        # Bloqueo WAF/Cloudflare: la web existe y está protegida
+        return {"activa": True, "caida": False, "antigua": False, "score_obsolescencia": 0, "motivo": "", "issues": [], "final_url": final_url}
+
+    html_low = html.lower()
+    es_html = ("text/html" in content_type) or ("<html" in html_low) or ("<!doctype" in html_low)
+    # Detectar parking / dominio en venta / servidor vacío
+    parking_kws = [
+        "domain for sale", "buy this domain", "este dominio está en venta", "sedoparking",
+        "hugedomains", "account suspended", "apache2 ubuntu default page", "welcome to nginx!",
+        "plesk obsidian", "web server's default page"
+    ]
+    for kw in parking_kws:
+        if kw in html_low:
+            return {"activa": False, "caida": True, "antigua": False, "score_obsolescencia": 100, "motivo": "Dominio en parking o suspendido", "issues": ["Dominio en parking o suspendido"], "final_url": final_url}
+
+    if len(html) < 2500 and any(k in html_low for k in ["en construcción", "en construccion", "under construction", "coming soon", "próximamente", "proximamente"]):
+        return {"activa": False, "caida": True, "antigua": False, "score_obsolescencia": 100, "motivo": "Web en construcción", "issues": ["Web en construcción"], "final_url": final_url}
+
+    issues = []
+    score = 0
+
+    if not final_url.startswith("https://") or ssl_fallo:
+        score += 40
+        issues.append("Sin HTTPS seguro")
+
+    if es_html and not re.search(r'<meta[^>]+name=["\']viewport["\']', html, re.I):
+        score += 40
+        issues.append("No adaptada a móvil (sin viewport)")
+
+    if re.search(r'<!DOCTYPE\s+HTML\s+PUBLIC|<frameset\b|<marquee\b|<font\b|<center\b', html, re.I):
+        score += 30
+        issues.append("HTML obsoleto (HTML4/etiquetas antiguas)")
+    elif len(re.findall(r'<table\b', html, re.I)) >= 4 and not re.search(r'flex|grid|bootstrap|tailwind', html_low):
+        score += 25
+        issues.append("Maquetación clásica con tablas")
+
+    if ".swf" in html_low or "shockwave-flash" in html_low:
+        score += 40
+        issues.append("Usa Flash obsoleto")
+
+    gen_m = re.search(r'<meta[^>]+name=["\']generator["\'][^>]+content=["\']([^"\']+)', html, re.I)
+    if gen_m:
+        gen = gen_m.group(1).strip()
+        gen_low = gen.lower()
+        wp_m = re.search(r'wordpress\s+(\d+)\.(\d+)', gen_low)
+        joomla_m = re.search(r'joomla!\s*(\d+)', gen_low)
+        ps_m = re.search(r'prestashop\s*(\d+\.\d+)', gen_low)
+        if wp_m and int(wp_m.group(1)) < 6:
+            score += 35
+            issues.append(f"CMS antiguo ({gen})")
+        elif joomla_m and int(joomla_m.group(1)) < 4:
+            score += 35
+            issues.append(f"CMS antiguo ({gen})")
+        elif ps_m and float(ps_m.group(1)) < 1.7:
+            score += 35
+            issues.append(f"CMS antiguo ({gen})")
+        elif any(old in gen_low for old in ["dreamweaver", "frontpage", "mshtml", "microsoft publisher", "iweb", "muse"]):
+            score += 40
+            issues.append(f"Editor obsoleto ({gen})")
+
+    if re.search(r'/index\.(php|html?|asp)\b|\.(html?|asp)\b', final_url, re.I):
+        score += 20
+        issues.append("URL clásica (.php/.html)")
+
+    years = [int(y) for y in re.findall(r'(?:©|&copy;|copyright)[^0-9]{0,18}((?:19|20)\d{2})', html, re.I)]
+    if years:
+        max_y = max(years)
+        if 1995 <= max_y <= 2022:
+            score += 25
+            issues.append(f"Copyright antiguo (© {max_y})")
+
+    if any(k in final_url.lower() for k in ["tancament", "cerrado", "cierre"]):
+        score += 35
+        issues.append("Posible aviso de cierre/inactividad")
+
+    antigua = score >= 35
+    motivo = ", ".join(issues[:3]) if issues else ""
+    return {
+        "activa": True,
+        "caida": False,
+        "antigua": antigua,
+        "score_obsolescencia": min(100, score),
+        "motivo": motivo,
+        "issues": issues,
+        "final_url": final_url,
+    }
+
+
+def _comprobar_web_activa(url: str, timeout: float = 3.5) -> tuple[bool, str]:
+    """Wrapper de compatibilidad sobre _auditar_calidad_web."""
+    res = _auditar_calidad_web(url, timeout=timeout)
+    return bool(res["activa"]), str(res.get("motivo") or "")
+
+
 def calcular_prioridad_lead(lead: dict) -> tuple:
-    tiene_web = bool(lead.get("tiene_web") or lead.get("web_detectada") or lead.get("estado") == "Tiene Web")
+    web_caida = bool(lead.get("web_caida") or lead.get("estado") == "Web Caída")
+    web_antigua = bool(lead.get("web_antigua") or lead.get("estado") == "Web Antigua")
+    tiene_web = False if web_caida else bool(lead.get("tiene_web") or lead.get("web_detectada") or lead.get("estado") in ("Tiene Web", "Web Antigua"))
     tiene_ig = bool(lead.get("instagram_url") or lead.get("instagram_handle"))
     tiene_enlaces = bool(lead.get("enlaces_internet") and len(lead["enlaces_internet"]) > 0)
 
-    if tiene_ig and not tiene_web:
+    if web_caida:
+        base_score, base_label = (100 if tiene_ig else 95, "⚠️ Web Caída")
+    elif web_antigua:
+        base_score, base_label = (85 if tiene_ig else 75, "🏚️ Web Antigua")
+    elif tiene_ig and not tiene_web:
         base_score, base_label = (100, "🔥 Alta Prioridad")
     elif not tiene_web and tiene_enlaces:
         base_score, base_label = (60, "⚡ Prioridad Media")
@@ -1956,6 +2171,67 @@ def sync_tracking_stats():
                 updated += 1
         guardar_leads_db(leads)
     return {"status": "ok", "tracked_slugs": len(stats), "updated_leads": updated, "stats": stats}
+
+
+@app.post("/leads/audit-webs")
+def audit_leads_webs(campana_id: Optional[str] = None):
+    """Audita en paralelo las webs detectadas de los leads guardados (caídas, en parking o antiguas)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    leads = leer_leads_guardados()
+    candidatos = []
+    for idx, l in enumerate(leads):
+        url = (l.get("web_detectada") or "").strip()
+        if not url:
+            continue
+        if campana_id and campana_id != "all":
+            cids = l.get("campana_ids") or ([l.get("campana_id")] if l.get("campana_id") else [])
+            if campana_id not in cids:
+                continue
+        candidatos.append((idx, url))
+
+    if not candidatos:
+        return {"status": "ok", "audited": 0, "caidas": 0, "antiguas": 0, "activas": 0}
+
+    resultados = {}
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        fut_map = {ex.submit(_auditar_calidad_web, url, 4.0): idx for idx, url in candidatos}
+        for fut, idx in fut_map.items():
+            try:
+                resultados[idx] = fut.result(timeout=6)
+            except Exception:
+                pass
+
+    caidas = 0
+    antiguas = 0
+    activas = 0
+    with leads_lock:
+        fresh_leads = leer_leads_guardados()
+        for idx, audit in resultados.items():
+            if idx >= len(fresh_leads):
+                continue
+            l = fresh_leads[idx]
+            l["tiene_web"] = bool(audit["activa"])
+            l["web_caida"] = bool(audit["caida"])
+            l["web_antigua"] = bool(audit["antigua"])
+            l["web_error"] = audit["motivo"]
+            l["web_issues"] = audit["issues"]
+            l["web_obsolescence_score"] = audit["score_obsolescencia"]
+            if audit["caida"]:
+                caidas += 1
+                if l.get("estado") in ("Sin Web", "Tiene Web", "Web Antigua"):
+                    l["estado"] = "Web Caída"
+            elif audit["antigua"]:
+                antiguas += 1
+                if l.get("estado") in ("Sin Web", "Tiene Web", "Web Caída"):
+                    l["estado"] = "Web Antigua"
+            else:
+                activas += 1
+                if l.get("estado") in ("Web Caída", "Web Antigua"):
+                    l["estado"] = "Tiene Web"
+        guardar_leads_db(fresh_leads)
+
+    return {"status": "ok", "audited": len(resultados), "caidas": caidas, "antiguas": antiguas, "activas": activas}
 
 
 @app.get("/leads")
@@ -2266,7 +2542,29 @@ def _evaluar_comercio_para_lead(
     if analisis.get("tiene_web_oficial") and analisis.get("web_oficial_url"):
         web_detectada = analisis["web_oficial_url"]
 
-    tiene_web_real = bool(web_detectada or analisis.get("tiene_web_oficial"))
+    tiene_web_detectada = bool(web_detectada or analisis.get("tiene_web_oficial"))
+    web_caida = False
+    web_antigua = False
+    web_error = ""
+    web_issues = []
+    web_obsolescence_score = 0
+    if tiene_web_detectada and web_detectada:
+        audit_web = _auditar_calidad_web(web_detectada)
+        if audit_web["caida"]:
+            web_caida = True
+            web_error = audit_web["motivo"]
+            web_issues = audit_web["issues"]
+            web_obsolescence_score = 100
+            razon = f"Web registrada ({web_detectada}) NO funciona ({web_error}). Oportunidad prioritaria."
+        elif audit_web["antigua"]:
+            web_antigua = True
+            web_error = audit_web["motivo"]
+            web_issues = audit_web["issues"]
+            web_obsolescence_score = audit_web["score_obsolescencia"]
+            razon = f"Web antigua/mejorable ({web_error}). Oportunidad de rediseño."
+
+    tiene_web_real = tiene_web_detectada and not web_caida
+    estado_inicial = "Web Caída" if web_caida else ("Web Antigua" if web_antigua else ("Tiene Web" if tiene_web_real else "Sin Web"))
 
     lead = {
         "osm_id": com["osm_id"],
@@ -2284,6 +2582,11 @@ def _evaluar_comercio_para_lead(
         "lat": com.get("lat"),
         "lon": com.get("lon"),
         "tiene_web": tiene_web_real,
+        "web_caida": web_caida,
+        "web_antigua": web_antigua,
+        "web_error": web_error,
+        "web_issues": web_issues,
+        "web_obsolescence_score": web_obsolescence_score,
         "instagram_url": ig_url,
         "instagram_handle": ig_handle,
         "enlaces_internet": enlaces_internet,
@@ -2294,7 +2597,7 @@ def _evaluar_comercio_para_lead(
         "gemini_razon": razon,
         "mensaje_dm": mensaje_dm,
         "mensaje_seguimiento": mensaje_seguimiento,
-        "estado": "Tiene Web" if tiene_web_real else "Sin Web",
+        "estado": estado_inicial,
         "demo_slug": "",
         "demo_url": "",
         "demo_vibe": "",
@@ -2995,9 +3298,19 @@ def verificar_web_lead(osm_id: str):
                 fuente_web = "Rastreo Web"
 
         if web_encontrada:
-            target_lead["tiene_web"] = True
+            audit_web = _auditar_calidad_web(web_encontrada)
+            target_lead["tiene_web"] = bool(audit_web["activa"])
+            target_lead["web_caida"] = bool(audit_web["caida"])
+            target_lead["web_antigua"] = bool(audit_web["antigua"])
+            target_lead["web_error"] = audit_web["motivo"]
+            target_lead["web_issues"] = audit_web["issues"]
+            target_lead["web_obsolescence_score"] = audit_web["score_obsolescencia"]
             target_lead["web_detectada"] = web_encontrada
-            if target_lead.get("estado") == "Sin Web":
+            if audit_web["caida"]:
+                target_lead["estado"] = "Web Caída"
+            elif audit_web["antigua"]:
+                target_lead["estado"] = "Web Antigua"
+            elif target_lead.get("estado") in ("Sin Web", "Web Caída", "Web Antigua"):
                 target_lead["estado"] = "Tiene Web"
 
             # Añadir a enlaces_internet si no está
@@ -3401,6 +3714,21 @@ def export_leads_csv():
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=leads_instagram.csv"}
     )
+
+
+app.include_router(
+    create_agent_router(
+        leads_lock=leads_lock,
+        calcular_prioridad_lead=calcular_prioridad_lead,
+        obtener_stats_tracking=obtener_stats_tracking,
+        auditar_calidad_web=_auditar_calidad_web,
+        generar_web_comercio=generar_web_comercio,
+        sincronizar_cloudflare_pages=sincronizar_cloudflare_pages,
+        obtener_base_demos_publica=obtener_base_demos_publica,
+        obtener_cliente_gemini=obtener_cliente_gemini,
+        verificar_y_redactar_pitch=verificar_y_redactar_pitch,
+    )
+)
 
 
 if __name__ == "__main__":

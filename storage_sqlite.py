@@ -55,6 +55,8 @@ def init_db() -> None:
                 )
                 """
             )
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_leads_ciudad_norm ON leads(ciudad_norm)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_leads_nombre_norm ON leads(nombre_norm)")
 
             # Auto-migración desde JSON legacy si la tabla está vacía
             lead_count = conn.execute("SELECT COUNT(*) FROM leads").fetchone()[0]
@@ -119,6 +121,43 @@ def leer_leads_db() -> List[Dict[str, Any]]:
         except Exception as e:
             print(f"[SQLite Read Error - leads] {e}")
             return []
+
+
+def obtener_lead_db(osm_id: str) -> Optional[Dict[str, Any]]:
+    """Obtiene un único lead por osm_id sin cargar toda la tabla."""
+    init_db()
+    with _db_lock:
+        try:
+            with _connect() as conn:
+                row = conn.execute(
+                    "SELECT data_json FROM leads WHERE osm_id = ?",
+                    (str(osm_id),),
+                ).fetchone()
+                return json.loads(row[0]) if row else None
+        except Exception as e:
+            print(f"[SQLite Read Error - lead {osm_id}] {e}")
+            return None
+
+
+def upsert_lead_db(lead: Dict[str, Any]) -> None:
+    """Inserta o actualiza un único lead de forma atómica sin reescribir toda la tabla."""
+    init_db()
+    oid = str(lead.get("osm_id") or "").strip()
+    if not oid:
+        raise ValueError("El lead debe tener osm_id para hacer upsert.")
+    now_iso = datetime.now(timezone.utc).isoformat()
+    with _db_lock:
+        with _connect() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO leads (osm_id, nombre_norm, ciudad_norm, data_json, updated_at) VALUES (?, ?, ?, ?, ?)",
+                (
+                    oid,
+                    str(lead.get("nombre") or "").lower().strip(),
+                    str(lead.get("ciudad") or "").lower().strip(),
+                    json.dumps(lead, ensure_ascii=False),
+                    now_iso,
+                ),
+            )
 
 
 def guardar_leads_db(leads: List[Dict[str, Any]]) -> None:
