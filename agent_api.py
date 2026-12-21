@@ -7,6 +7,7 @@ import asyncio
 import json
 import os
 import secrets
+import requests
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Literal, Optional
 
@@ -393,17 +394,24 @@ def create_agent_router(
 
         existing_url = lead.get("demo_url_publica") or lead.get("demo_url")
         if lead.get("demo_slug") and existing_url and not force:
-            return {
-                "status": "ok",
-                "ya_existia": True,
-                "regenerated": False,
-                "demo": {
-                    "slug": lead.get("demo_slug"),
-                    "demo_url": existing_url,
-                    "design_vibe": lead.get("demo_vibe", ""),
-                },
-                "lead": _lead_summary(lead),
-            }
+            url_ok = False
+            try:
+                resp_head = await asyncio.to_thread(requests.head, existing_url, timeout=4, allow_redirects=True)
+                url_ok = resp_head.status_code == 200
+            except Exception:
+                url_ok = False
+            if url_ok:
+                return {
+                    "status": "ok",
+                    "ya_existia": True,
+                    "regenerated": False,
+                    "demo": {
+                        "slug": lead.get("demo_slug"),
+                        "demo_url": existing_url,
+                        "design_vibe": lead.get("demo_vibe", ""),
+                    },
+                    "lead": _lead_summary(lead),
+                }
 
         cliente_gemini = obtener_cliente_gemini()
         res = await asyncio.to_thread(
