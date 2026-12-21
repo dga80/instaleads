@@ -7,7 +7,7 @@ import asyncio
 import json
 import os
 import secrets
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -128,6 +128,8 @@ def create_agent_router(
     obtener_base_demos_publica: Callable[[], str],
     obtener_cliente_gemini: Callable[[], Any],
     verificar_y_redactar_pitch: Callable[..., Dict[str, Any]],
+    scan_local_leads_fn: Optional[Callable[..., Dict[str, Any]]] = None,
+    enviar_email_propuesta: Optional[Callable[[str, str, str], Dict[str, Any]]] = None,
 ) -> APIRouter:
     """Crea el router `/agent/*` y `/mcp` reutilizando la lógica de negocio de app.py."""
 
@@ -208,6 +210,104 @@ def create_agent_router(
             "limit": limit,
             "offset": offset,
             "leads": page,
+        }
+
+    def _scan_leads_impl(
+        categoria: str,
+        localidad: str = "",
+        provincia: str = "",
+        codigo_postal: str = "",
+        max_comercios: int = 15,
+        fuente: str = "auto",
+        min_reviews: int = 0,
+    ) -> Dict[str, Any]:
+        if not scan_local_leads_fn:
+            raise HTTPException(status_code=501, detail="Escaneo de leads no habilitado en este servidor.")
+        cat = str(categoria or "").strip()
+        if not cat:
+            raise HTTPException(status_code=400, detail="categoria es obligatoria.")
+        loc = str(localidad or "").strip()
+        prov = str(provincia or "").strip()
+        cp = str(codigo_postal or "").strip()
+        if not (loc or prov or cp):
+            raise HTTPException(status_code=400, detail="Debes indicar localidad, provincia o codigo_postal.")
+        capped_max = max(1, min(int(max_comercios or 15), 30))
+        res = scan_local_leads_fn(
+            categoria=cat,
+            localidad=loc,
+            provincia=prov,
+            codigo_postal=cp,
+            max_comercios=capped_max,
+            fuente=(fuente or "auto").strip(),
+            min_reviews=max(0, int(min_reviews or 0)),
+        )
+        raw_found = res.get("leads") or res.get("nuevos_leads") or []
+        tracking_stats = obtener_stats_tracking(force=False)
+        summaries = [_lead_summary(_enrich_lead(item, tracking_stats, calcular_prioridad_lead)) for item in raw_found[:30]]
+        return {
+            "status": "ok",
+            "campana_id": res.get("campana_id", ""),
+            "campana_nombre": res.get("campana_nombre", ""),
+            "nuevos_leads_encontrados": res.get("nuevos_leads_encontrados", len(summaries)),
+            "message": res.get("message", ""),
+            "leads": summaries,
+        }
+
+    def _send_lead_email_impl(
+        osm_id: str,
+        mensaje: str,
+        asunto: str = "",
+        email_destino: str = "",
+        force: bool = False,
+    ) -> Dict[str, Any]:
+        if not enviar_email_propuesta:
+            raise HTTPException(status_code=501, detail="Envío SMTP no habilitado en este servidor.")
+        lead = obtener_lead_db(str(osm_id))
+        if not lead:
+            raise HTTPException(status_code=404, detail="Lead no encontrado.")
+        if lead.get("do_not_contact"):
+            raise HTTPException(status_code=403, detail="Este lead está marcado como do_not_contact. Envío bloqueado.")
+        if not force and (str(lead.get("estado") or "").strip().lower() == "email enviado"):
+            return {
+                "status": "skipped",
+                "already_sent": True,
+                "message": "Ya se había enviado un email a este lead. Usa force=true solo si quieres reenviar.",
+                "osm_id": str(osm_id),
+                "email": lead.get("email", ""),
+            }
+        destino = (email_destino or lead.get("email") or "").strip()
+        if not destino or "@" not in destino:
+            raise HTTPException(status_code=400, detail="El lead no tiene un email válido. Proporciona email_destino.")
+        cuerpo = str(mensaje or "").strip()
+        if not cuerpo:
+            raise HTTPException(status_code=400, detail="El campo mensaje es obligatorio.")
+        asunto_final = (asunto or "").strip() or f"Propuesta web interactiva para {lead.get('nombre', 'vuestro negocio')}"
+
+        try:
+            enviar_email_propuesta(destino, asunto_final, cuerpo)
+        except ValueError as ve:
+            raise HTTPException(status_code=400, detail=str(ve))
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"Error enviando correo SMTP: {exc}")
+
+        now_iso = datetime.now(timezone.utc).isoformat()
+        with leads_lock:
+            fresh = obtener_lead_db(str(osm_id)) or dict(lead)
+            fresh["email"] = destino
+            fresh["estado"] = "Email Enviado"
+            fresh["canal_contacto"] = "Email"
+            if not fresh.get("fecha_contacto"):
+                fresh["fecha_contacto"] = now_iso
+            fresh["email_enviado_at"] = now_iso
+            upsert_lead_db(fresh)
+
+        return {
+            "status": "ok",
+            "osm_id": str(osm_id),
+            "nombre": lead.get("nombre", ""),
+            "email": destino,
+            "asunto": asunto_final,
+            "enviado_at": now_iso,
         }
 
     def _get_lead_detail_impl(osm_id: str) -> Dict[str, Any]:
@@ -555,6 +655,38 @@ def create_agent_router(
                 },
             },
         },
+        {
+            "name": "scan_leads",
+            "description": "Busca negocios nuevos en vivo (Google Maps / OpenStreetMap + Instagram + auditoría web) por categoría y ubicación, y los guarda en el CRM de InstaLeads.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "categoria": {"type": "string", "description": "Ej: 'clinica dental', 'clinica estetica', 'reformas', 'taller motos'"},
+                    "localidad": {"type": "string", "description": "Ciudad o municipio, ej: 'Madrid', 'Terrassa', 'Barcelona'"},
+                    "provincia": {"type": "string", "description": "Provincia opcional"},
+                    "codigo_postal": {"type": "string", "description": "Código postal opcional"},
+                    "max_comercios": {"type": "integer", "default": 15, "maximum": 30},
+                    "fuente": {"type": "string", "enum": ["auto", "google_maps", "osm"], "default": "auto"},
+                    "min_reviews": {"type": "integer", "default": 0},
+                },
+                "required": ["categoria"],
+            },
+        },
+        {
+            "name": "send_lead_email",
+            "description": "Envía un correo personalizado vía Gmail SMTP a un lead y marca el lead como 'Email Enviado'. Bloquea envíos a do_not_contact o duplicados (salvo force=true).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "osm_id": {"type": "string"},
+                    "asunto": {"type": "string", "description": "Asunto del correo (opcional)"},
+                    "mensaje": {"type": "string", "description": "Cuerpo personalizado del correo"},
+                    "email_destino": {"type": "string", "description": "Email opcional si no está guardado en la ficha del lead"},
+                    "force": {"type": "boolean", "default": False},
+                },
+                "required": ["osm_id", "mensaje"],
+            },
+        },
     ]
 
     @router.post("/mcp", dependencies=[Depends(verify_agent_auth)])
@@ -622,6 +754,26 @@ def create_agent_router(
                         only_opened=bool(args.get("only_opened", False)),
                         only_cta=bool(args.get("only_cta", False)),
                         limit=int(args.get("limit", 50)),
+                    )
+                elif tool_name == "scan_leads":
+                    result = await asyncio.to_thread(
+                        _scan_leads_impl,
+                        categoria=str(args["categoria"]),
+                        localidad=str(args.get("localidad") or ""),
+                        provincia=str(args.get("provincia") or ""),
+                        codigo_postal=str(args.get("codigo_postal") or ""),
+                        max_comercios=int(args.get("max_comercios", 15)),
+                        fuente=str(args.get("fuente") or "auto"),
+                        min_reviews=int(args.get("min_reviews", 0)),
+                    )
+                elif tool_name == "send_lead_email":
+                    result = await asyncio.to_thread(
+                        _send_lead_email_impl,
+                        osm_id=str(args["osm_id"]),
+                        mensaje=str(args["mensaje"]),
+                        asunto=str(args.get("asunto") or ""),
+                        email_destino=str(args.get("email_destino") or ""),
+                        force=bool(args.get("force", False)),
                     )
                 else:
                     return {

@@ -3727,6 +3727,8 @@ app.include_router(
         obtener_base_demos_publica=obtener_base_demos_publica,
         obtener_cliente_gemini=obtener_cliente_gemini,
         verificar_y_redactar_pitch=verificar_y_redactar_pitch,
+        scan_local_leads_fn=lambda **kw: scan_local_leads(ScanRequest(**kw)),
+        enviar_email_propuesta=enviar_email_propuesta,
     )
 )
 
