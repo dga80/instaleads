@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="es" class="scroll-smooth">
+{% set t = i18n if i18n is defined and i18n else {} %}
+<html lang="{{ t.get('lang', 'es') }}" class="scroll-smooth">
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
@@ -289,17 +290,17 @@
     </a>
 
     <nav class="hidden lg:flex items-center gap-8 text-[13px] font-medium tracking-wide text-white/90" aria-label="Navegación principal">
-      <a href="#nosotros" class="nova-link">Nosotros</a>
-      <a href="#servicios" class="nova-link">Tratamientos</a>
-      <a href="#por-que" class="nova-link">¿Por qué?</a>
-      <a href="#testimonios" class="nova-link">Testimonios</a>
-      <a href="#equipo" class="nova-link">Equipo</a>
-      <a href="#contacto" class="nova-link">Contacto</a>
+      <a href="#nosotros" class="nova-link">{{ t.get('nav_about', 'Nosotros') }}</a>
+      <a href="#servicios" class="nova-link">{{ t.get('nav_services', 'Tratamientos') }}</a>
+      <a href="#por-que" class="nova-link">{{ t.get('nav_why', '¿Por qué?') }}</a>
+      <a href="#testimonios" class="nova-link">{{ t.get('nav_testimonials', 'Testimonios') }}</a>
+      <a href="#equipo" class="nova-link">{{ t.get('nav_team', 'Equipo') }}</a>
+      <a href="#contacto" class="nova-link">{{ t.get('nav_contact', 'Contacto') }}</a>
     </nav>
 
     <div class="flex items-center gap-3 shrink-0">
       <button type="button" onclick="openBookingModal()" class="text-xs sm:text-[13px] font-medium tracking-wide text-white hover:opacity-75 transition-opacity cursor-pointer">
-        ( Pedir Cita )
+        {{ t.get('cta_book', '( Pedir Cita )') }}
       </button>
       <button id="mobile-menu-btn" type="button" class="lg:hidden w-9 h-9 rounded-full border border-white/25 flex items-center justify-center text-white hover:bg-white/10 transition-colors" aria-label="Abrir menú">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 7h16M4 17h16"/></svg>
@@ -315,17 +316,17 @@
   </button>
 
   <nav class="flex flex-col gap-5 text-3xl font-light tracking-tight">
-    <a href="#nosotros" class="mobile-nav-link hover:opacity-70 transition-opacity">Nosotros</a>
-    <a href="#servicios" class="mobile-nav-link hover:opacity-70 transition-opacity">Tratamientos</a>
-    <a href="#por-que" class="mobile-nav-link hover:opacity-70 transition-opacity">¿Por qué nosotros?</a>
-    <a href="#testimonios" class="mobile-nav-link hover:opacity-70 transition-opacity">Testimonios</a>
-    <a href="#equipo" class="mobile-nav-link hover:opacity-70 transition-opacity">Equipo</a>
-    <a href="#contacto" class="mobile-nav-link hover:opacity-70 transition-opacity">Contacto</a>
+    <a href="#nosotros" class="mobile-nav-link hover:opacity-70 transition-opacity">{{ t.get('nav_about', 'Nosotros') }}</a>
+    <a href="#servicios" class="mobile-nav-link hover:opacity-70 transition-opacity">{{ t.get('nav_services', 'Tratamientos') }}</a>
+    <a href="#por-que" class="mobile-nav-link hover:opacity-70 transition-opacity">{{ t.get('sec_why', '¿Por qué nosotros?') }}</a>
+    <a href="#testimonios" class="mobile-nav-link hover:opacity-70 transition-opacity">{{ t.get('nav_testimonials', 'Testimonios') }}</a>
+    <a href="#equipo" class="mobile-nav-link hover:opacity-70 transition-opacity">{{ t.get('nav_team', 'Equipo') }}</a>
+    <a href="#contacto" class="mobile-nav-link hover:opacity-70 transition-opacity">{{ t.get('nav_contact', 'Contacto') }}</a>
   </nav>
 
   <div class="space-y-4 border-t border-white/15 pt-6">
     <button type="button" onclick="closeMobileMenu(); openBookingModal();" class="w-full py-4 rounded-full bg-white text-nova-ink font-medium text-sm tracking-wide">
-      ( Pedir Cita Ahora )
+      {{ t.get('cta_book_now', '( Pedir Cita Ahora )') }}
     </button>
     {% if negocio.telefono %}
     <a href="tel:{{ negocio.telefono }}" class="block text-center text-sm text-white/75 hover:text-white">{{ negocio.telefono }}</a>
@@ -350,9 +351,9 @@
         {% if negocio.rating %}
         <div class="inline-flex items-center gap-2 text-xs tracking-wide text-white/85 mb-6">
           <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
-          <span>{{ clinic_cat }} en {{ clinic_city }}</span>
+          <span>{{ clinic_cat }} · {{ clinic_city }}</span>
           <span class="text-white/50">•</span>
-          <span>★ {{ negocio.rating }}{% if negocio.reviews_count %} ({{ negocio.reviews_count }} reseñas){% endif %}</span>
+          <span>★ {{ negocio.rating }}{% if negocio.reviews_count %} ({{ negocio.reviews_count }} {{ t.get('reviews_word', 'reseñas') }}){% endif %}</span>
         </div>
         {% endif %}
 
@@ -372,10 +373,10 @@
           </p>
           <div class="flex flex-wrap items-center gap-6">
             <button type="button" onclick="openBookingModal()" class="text-sm sm:text-base font-medium tracking-wide text-white hover:opacity-75 transition-opacity cursor-pointer">
-              ( Pedir Cita )
+              {{ t.get('cta_book', '( Pedir Cita )') }}
             </button>
             <a href="#servicios" class="text-xs sm:text-sm text-white/75 hover:text-white transition-colors underline underline-offset-4 decoration-white/30">
-              Explorar tratamientos
+              {{ t.get('cta_explore', 'Explorar tratamientos') }}
             </a>
           </div>
         </div>
@@ -391,7 +392,7 @@
         <div class="lg:col-span-3 pt-2">
           <span class="inline-flex items-center gap-2 text-xs sm:text-sm text-nova-muted font-medium tracking-wide">
             <span class="w-1.5 h-1.5 rounded-full bg-nova-ink"></span>
-            Nosotros
+            {{ t.get('sec_about', 'Nosotros') }}
           </span>
         </div>
         <div class="lg:col-span-9">
@@ -418,7 +419,7 @@
           </p>
           <div class="pt-2 flex flex-wrap items-center gap-6 text-xs sm:text-sm text-nova-ink font-medium">
             <button type="button" onclick="openBookingModal()" class="hover:opacity-65 transition-opacity cursor-pointer">
-              ( Conoce la clínica )
+              {{ t.get('cta_clinic', '( Conoce la clínica )') }}
             </button>
             {% if negocio.direccion %}
             <span class="text-nova-muted font-normal">{{ negocio.direccion }}, {{ clinic_city }}</span>
@@ -431,7 +432,7 @@
             {% endif %}
             {% if web.mutuas and web.mutuas|length > 0 %}
             <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-[11px] text-nova-muted mr-1">(Mutuas)</span>
+              <span class="text-[11px] text-nova-muted mr-1">{{ t.get('mutuas_label', '(Mutuas)') }}</span>
               {% for mutua in web.mutuas[:8] %}
               <span class="px-2.5 py-1 rounded-full bg-neutral-100 text-[11px] font-medium text-nova-ink">{{ mutua }}</span>
               {% endfor %}
@@ -452,18 +453,18 @@
         <div class="lg:col-span-3">
           <span class="inline-flex items-center gap-2 text-xs sm:text-sm text-nova-ink/70 font-medium tracking-wide">
             <span class="w-1.5 h-1.5 rounded-full bg-nova-ink"></span>
-            Tratamientos
+            {{ t.get('sec_services', 'Tratamientos') }}
           </span>
         </div>
         <div class="lg:col-span-6">
           <h2 class="text-3xl sm:text-5xl lg:text-[3.6rem] font-normal tracking-[-0.03em] leading-[1.06] text-nova-ink">
-            Transformando sonrisas con
-            <span class="font-editorial-italic text-[1.12em]">tratamientos modernos</span>
+            {{ t.get('srv_h2_a', 'Transformando sonrisas con') }}
+            <span class="font-editorial-italic text-[1.12em]">{{ t.get('srv_h2_b', 'tratamientos modernos') }}</span>
           </h2>
         </div>
         <div class="lg:col-span-3">
           <p class="text-sm text-nova-ink/75 leading-relaxed">
-            Desde estética dental e implantología hasta ortodoncia invisible, cada procedimiento se planifica a medida para tu comodidad.
+            {{ t.get('srv_sub', 'Desde estética dental e implantología hasta ortodoncia invisible, cada procedimiento se planifica a medida para tu comodidad.') }}
           </p>
         </div>
       </div>
@@ -504,7 +505,7 @@
                   {% endif %}
                 </div>
                 <span class="service-card__hover-cta absolute top-0 left-0 whitespace-nowrap text-xs font-medium tracking-wide text-white">
-                  Pedir Cita
+                  {{ t.get('cta_card_book', 'Pedir Cita') }}
                 </span>
               </div>
               <span class="text-xs font-medium tracking-wide opacity-75 shrink-0">( + )</span>
@@ -538,15 +539,15 @@
         <div class="lg:col-span-3">
           <span class="inline-flex items-center gap-2 text-xs sm:text-sm text-nova-ink/70 font-medium tracking-wide">
             <span class="w-1.5 h-1.5 rounded-full bg-nova-ink"></span>
-            ¿Por qué nosotros?
+            {{ t.get('sec_why', '¿Por qué nosotros?') }}
           </span>
         </div>
         <div class="lg:col-span-9 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <h2 class="text-3xl sm:text-5xl lg:text-[3.6rem] font-normal tracking-[-0.03em] leading-[1.06] text-nova-ink max-w-2xl">
-            <span class="font-editorial-italic text-[1.12em]">Soluciones expertas</span> con un toque de innovación
+            <span class="font-editorial-italic text-[1.12em]">{{ t.get('why_h2_a', 'Soluciones expertas') }}</span> {{ t.get('why_h2_b', 'con un toque de innovación') }}
           </h2>
           <p class="text-sm text-nova-ink/75 leading-relaxed max-w-xs">
-            Combinamos criterio médico, tecnología digital y trato humano para que cuidar tu sonrisa sea sencillo.
+            {{ t.get('why_sub', 'Combinamos criterio médico, tecnología digital y trato humano para que cuidar tu sonrisa sea sencillo.') }}
           </p>
         </div>
       </div>
@@ -606,19 +607,15 @@
         <div class="lg:col-span-3">
           <span class="inline-flex items-center gap-2 text-xs sm:text-sm text-nova-ink/70 font-medium tracking-wide">
             <span class="w-1.5 h-1.5 rounded-full bg-nova-ink"></span>
-            Testimonios
+            {{ t.get('sec_testimonials', 'Testimonios') }}
           </span>
         </div>
         <div class="lg:col-span-9 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <h2 class="text-3xl sm:text-5xl lg:text-[3.6rem] font-normal tracking-[-0.03em] leading-[1.06] text-nova-ink max-w-2xl">
-            Detrás de cada sonrisa hay una <span class="font-editorial-italic text-[1.12em]">historia</span>
+            {{ t.get('tst_h2_a', 'Detrás de cada sonrisa hay una') }} <span class="font-editorial-italic text-[1.12em]">{{ t.get('tst_h2_b', 'historia') }}</span>
           </h2>
           <p class="text-sm text-nova-ink/75 leading-relaxed max-w-xs">
-            {% if negocio.rating %}
-              Valorados con {{ negocio.rating }}/5{% if negocio.reviews_count %} por más de {{ negocio.reviews_count }} pacientes{% endif %} en {{ clinic_city }}.
-            {% else %}
-              Opiniones de pacientes que han confiado su salud bucodental a {{ clinic_name }}.
-            {% endif %}
+            {{ t.get('tst_sub_prefix', 'Opiniones de pacientes que han confiado su salud bucodental a') }} {{ clinic_name }}.
           </p>
         </div>
       </div>
@@ -698,14 +695,14 @@
         <div class="lg:col-span-3 pt-2">
           <span class="inline-flex items-center gap-2 text-xs sm:text-sm text-nova-muted font-medium tracking-wide">
             <span class="w-1.5 h-1.5 rounded-full bg-nova-ink"></span>
-            Equipo
+            {{ t.get('sec_team', 'Equipo') }}
           </span>
         </div>
         <div class="lg:col-span-9">
           <h2 class="text-3xl sm:text-4xl lg:text-[3.35rem] font-normal tracking-[-0.025em] leading-[1.12] text-nova-ink">
-            Nuestro equipo de especialistas está comprometido con ofrecerte una
-            <span class="font-editorial-italic text-[1.12em]">atención dental personalizada</span>
-            y de máxima calidad.
+            {{ t.get('team_h2_a', 'Nuestro equipo de especialistas está comprometido con ofrecerte una') }}
+            <span class="font-editorial-italic text-[1.12em]">{{ t.get('team_h2_b', 'atención dental personalizada') }}</span>
+            {{ t.get('team_h2_c', 'y de máxima calidad.') }}
           </h2>
         </div>
       </div>
@@ -715,55 +712,75 @@
         {% for doc in equipo_list %}
         {% set d_idx = loop.index0 %}
         {% set d_total = equipo_list|length %}
+        {% set d_title = (doc.titulo or doc.prefijo or '')|trim %}
+        {% set d_name = (doc.nombre or 'Especialista')|trim %}
+        {% set d_full = (d_title ~ ' ' ~ d_name) if d_title else d_name %}
+        {% set d_bio = (doc.descripcion or doc.bio or '')|trim %}
+        {% set d_esps = doc.especialidades if doc.especialidades else [] %}
+        {% set d_parts = d_name.split(' ') %}
+        {% set d_initials = (d_parts[0][:1] ~ (d_parts[1][:1] if d_parts|length > 1 else d_parts[0][1:2]))|upper %}
         <div class="team-slide grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch {{ '' if d_idx == 0 else 'hidden' }}" data-slide="{{ d_idx }}">
-          <!-- Left: Dr. Name, Role & Specializations -->
+          <!-- Left: Name (with optional title + space), Role & Real Specializations -->
           <div class="lg:col-span-4 flex flex-col justify-between gap-8 order-2 lg:order-1">
             <div>
               <h3 class="text-3xl sm:text-4xl font-normal tracking-[-0.025em] text-nova-ink">
-                <span class="font-editorial-italic text-[1.15em] mr-1">{{ doc.prefijo or 'Dr.' }}</span>{{ doc.nombre }}
+                {% if d_title %}<span class="font-editorial-italic text-[1.15em]">{{ d_title }}</span> {% endif %}{{ d_name }}
               </h3>
-              <p class="text-sm text-nova-muted mt-2">{{ doc.cargo or 'Especialista en Odontología' }}</p>
+              {% if doc.cargo %}
+              <p class="text-sm text-nova-muted mt-2">{{ doc.cargo }}</p>
+              {% endif %}
             </div>
 
+            {% if d_esps and d_esps|length > 0 %}
             <div class="space-y-3">
-              <span class="text-xs font-medium text-nova-muted tracking-wide block">(Especialización)</span>
+              <span class="text-xs font-medium text-nova-muted tracking-wide block">{{ t.get('team_spec_label', '(Especialización)') }}</span>
               <div class="flex flex-wrap gap-2">
-                {% for esp in (doc.especialidades or ['Odontología general', 'Estética dental']) %}
+                {% for esp in d_esps %}
                 <span class="px-3.5 py-1.5 rounded-full bg-neutral-100 text-xs font-medium text-nova-ink">
                   {{ esp }}
                 </span>
                 {% endfor %}
               </div>
             </div>
+            {% endif %}
           </div>
 
-          <!-- Center: Rounded Square Studio Portrait -->
+          <!-- Center: Real Studio Portrait OR Architectural Initials Monogram (never stock face for real staff) -->
           <div class="lg:col-span-4 order-1 lg:order-2">
             <div class="rounded-2xl overflow-hidden aspect-[4/4.4] bg-neutral-100">
-              <img src="{{ doc.imagen or 'https://images.unsplash.com/photo-1594824476967-48c8b964273f?w=800&auto=format&fit=crop&q=85' }}" alt="{{ (doc.prefijo or 'Dr.') ~ ' ' ~ (doc.nombre or 'Especialista') }}" loading="lazy" decoding="async" class="w-full h-full object-cover object-top"/>
+              {% if doc.imagen %}
+              <img src="{{ doc.imagen }}" alt="{{ d_full }}" loading="lazy" decoding="async" class="w-full h-full object-cover object-top"/>
+              {% else %}
+              <div class="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-neutral-100 to-neutral-200/80 text-nova-ink/75 select-none">
+                <span class="font-editorial-italic text-6xl sm:text-7xl tracking-tight">{{ d_initials }}</span>
+                {% if doc.cargo %}<span class="mt-3 text-[11px] uppercase tracking-[0.16em] text-nova-muted px-6 text-center">{{ doc.cargo }}</span>{% endif %}
+              </div>
+              {% endif %}
             </div>
           </div>
 
-          <!-- Right: Bio, Counter & Circular Controls -->
+          <!-- Right: Real Bio (omitted if empty), Counter & Circular Controls -->
           <div class="lg:col-span-4 flex flex-col justify-between gap-8 order-3">
             <div class="space-y-5">
+              {% if d_bio %}
               <p class="text-sm sm:text-base text-nova-muted leading-relaxed">
-                {{ doc.bio or 'Especialista comprometido con una odontología precisa, cercana y mínimamente invasiva.' }}
+                {{ d_bio }}
               </p>
-              <button type="button" onclick="openBookingModal('', '{{ ((doc.prefijo or 'Dr.') ~ ' ' ~ (doc.nombre or ''))|replace("'", "") }}')" class="text-xs sm:text-sm font-medium text-nova-ink hover:opacity-65 transition-opacity cursor-pointer">
-                ( Pedir cita con {{ doc.prefijo or 'Dr.' }} {{ (doc.nombre or '').split(' ')[0] }} )
+              {% endif %}
+              <button type="button" onclick="openBookingModal('', '{{ d_full|replace("'", "") }}')" class="text-xs sm:text-sm font-medium text-nova-ink hover:opacity-65 transition-opacity cursor-pointer">
+                ( {{ t.get('team_book_with', 'Pedir cita con') }} {{ d_full }} )
               </button>
             </div>
 
             <div class="flex items-center justify-between pt-4 border-t border-black/10">
               <span class="text-sm font-medium tracking-wider text-nova-ink">
-                0{{ loop.index }}/0{{ d_total }}
+                {{ '%02d'|format(loop.index) }}/{{ '%02d'|format(d_total) }}
               </span>
               <div class="flex items-center gap-2.5">
-                <button type="button" onclick="changeTeamSlide(-1)" class="w-11 h-11 rounded-full border border-nova-ink/20 hover:bg-nova-ink hover:text-white transition-colors flex items-center justify-center cursor-pointer" aria-label="Especialista anterior">
+                <button type="button" onclick="changeTeamSlide(-1)" class="w-11 h-11 rounded-full border border-nova-ink/20 hover:bg-nova-ink hover:text-white transition-colors flex items-center justify-center cursor-pointer" aria-label="{{ t.get('team_prev', 'Especialista anterior') }}">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
                 </button>
-                <button type="button" onclick="changeTeamSlide(1)" class="w-11 h-11 rounded-full border border-nova-ink/20 hover:bg-nova-ink hover:text-white transition-colors flex items-center justify-center cursor-pointer" aria-label="Siguiente especialista">
+                <button type="button" onclick="changeTeamSlide(1)" class="w-11 h-11 rounded-full border border-nova-ink/20 hover:bg-nova-ink hover:text-white transition-colors flex items-center justify-center cursor-pointer" aria-label="{{ t.get('team_next', 'Siguiente especialista') }}">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
                 </button>
               </div>
@@ -783,12 +800,12 @@
         <div class="lg:col-span-3">
           <span class="inline-flex items-center gap-2 text-xs sm:text-sm text-nova-ink/70 font-medium tracking-wide">
             <span class="w-1.5 h-1.5 rounded-full bg-nova-ink"></span>
-            Instalaciones
+            {{ t.get('sec_gallery', 'Instalaciones') }}
           </span>
         </div>
         <div class="lg:col-span-9">
           <h2 class="text-2xl sm:text-4xl font-normal tracking-[-0.025em] leading-[1.1] text-nova-ink">
-            Espacios reales pensados para tu <span class="font-editorial-italic text-[1.12em]">tranquilidad</span>
+            {{ t.get('gal_h2_a', 'Espacios reales pensados para tu') }} <span class="font-editorial-italic text-[1.12em]">{{ t.get('gal_h2_b', 'tranquilidad') }}</span>
           </h2>
         </div>
       </div>
@@ -826,7 +843,7 @@
         </p>
         <div class="pt-2">
           <button type="button" onclick="openBookingModal()" class="text-sm sm:text-base font-medium tracking-wide text-white hover:opacity-75 transition-opacity cursor-pointer">
-            ( Pedir Cita )
+            {{ t.get('cta_book', '( Pedir Cita )') }}
           </button>
         </div>
       </div>
@@ -859,19 +876,19 @@
 
       <!-- Menu Column -->
       <div class="lg:col-span-2 lg:col-start-8 space-y-4">
-        <span class="text-xs font-medium text-nova-muted uppercase tracking-wider block">Menú</span>
+        <span class="text-xs font-medium text-nova-muted uppercase tracking-wider block">{{ t.get('footer_menu', 'Menú') }}</span>
         <ul class="space-y-2.5 text-sm text-nova-ink">
-          <li><a href="#nosotros" class="nova-link">Nosotros</a></li>
-          <li><a href="#servicios" class="nova-link">Tratamientos</a></li>
-          <li><a href="#por-que" class="nova-link">¿Por qué nosotros?</a></li>
-          <li><a href="#testimonios" class="nova-link">Testimonios</a></li>
-          <li><a href="#equipo" class="nova-link">Equipo</a></li>
+          <li><a href="#nosotros" class="nova-link">{{ t.get('nav_about', 'Nosotros') }}</a></li>
+          <li><a href="#servicios" class="nova-link">{{ t.get('nav_services', 'Tratamientos') }}</a></li>
+          <li><a href="#por-que" class="nova-link">{{ t.get('sec_why', '¿Por qué nosotros?') }}</a></li>
+          <li><a href="#testimonios" class="nova-link">{{ t.get('nav_testimonials', 'Testimonios') }}</a></li>
+          <li><a href="#equipo" class="nova-link">{{ t.get('nav_team', 'Equipo') }}</a></li>
         </ul>
       </div>
 
       <!-- Contact Column -->
       <div class="lg:col-span-3 space-y-4">
-        <span class="text-xs font-medium text-nova-muted uppercase tracking-wider block">Contacto</span>
+        <span class="text-xs font-medium text-nova-muted uppercase tracking-wider block">{{ t.get('footer_contact', 'Contacto') }}</span>
         <ul class="space-y-2.5 text-sm text-nova-ink">
           {% if negocio.email %}
           <li><a href="mailto:{{ negocio.email }}" class="nova-link break-all">{{ negocio.email }}</a></li>
@@ -891,7 +908,7 @@
           {% endif %}
           <li class="pt-1 flex flex-wrap gap-4 text-xs font-medium">
             {% if negocio.google_maps_url %}
-            <a href="{{ negocio.google_maps_url }}" target="_blank" rel="noopener" class="underline underline-offset-4 decoration-black/25 hover:decoration-black">Cómo llegar</a>
+            <a href="{{ negocio.google_maps_url }}" target="_blank" rel="noopener" class="underline underline-offset-4 decoration-black/25 hover:decoration-black">{{ t.get('footer_directions', 'Cómo llegar') }}</a>
             {% endif %}
             {% if negocio.instagram_url or (web.redes_sociales and web.redes_sociales.instagram) %}
             <a href="{{ negocio.instagram_url or web.redes_sociales.instagram }}" target="_blank" rel="noopener" class="underline underline-offset-4 decoration-black/25 hover:decoration-black">Instagram</a>
@@ -909,11 +926,11 @@
 
     <!-- Bottom Legal Bar -->
     <div class="pt-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-nova-muted">
-      <div>© 2026 {{ clinic_name }}. Todos los derechos reservados.</div>
+      <div>© 2026 {{ clinic_name }}. {{ t.get('footer_rights', 'Todos los derechos reservados.') }}</div>
       <div class="flex items-center gap-6">
-        <button type="button" onclick="openBookingModal()" class="text-nova-ink font-medium hover:opacity-70 cursor-pointer">( Pedir Cita )</button>
+        <button type="button" onclick="openBookingModal()" class="text-nova-ink font-medium hover:opacity-70 cursor-pointer">{{ t.get('cta_book', '( Pedir Cita )') }}</button>
         {% if negocio.whatsapp_url %}
-        <a href="{{ negocio.whatsapp_url }}" target="_blank" rel="noopener" class="hover:text-nova-ink transition-colors">WhatsApp Directo</a>
+        <a href="{{ negocio.whatsapp_url }}" target="_blank" rel="noopener" class="hover:text-nova-ink transition-colors">{{ t.get('footer_wa', 'WhatsApp Directo') }}</a>
         {% endif %}
       </div>
     </div>
@@ -923,11 +940,11 @@
 <!-- Mobile Floating Bar -->
 <div class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-nova-charcoal/95 backdrop-blur-lg border-t border-white/10 px-4 py-3 flex items-center gap-3" style="padding-bottom: max(0.75rem, var(--sab, env(safe-area-inset-bottom, 0px)));">
   <button type="button" onclick="openBookingModal()" class="flex-1 py-3 rounded-full bg-white text-nova-ink font-semibold text-xs tracking-wide">
-    ( Pedir Cita )
+    {{ t.get('cta_book', '( Pedir Cita )') }}
   </button>
   {% if negocio.telefono %}
   <a href="tel:{{ negocio.telefono }}" class="px-5 py-3 rounded-full border border-white/25 text-white font-medium text-xs">
-    Llamar
+    {{ t.get('cta_call', 'Llamar') }}
   </a>
   {% endif %}
 </div>
@@ -938,9 +955,9 @@
     <!-- Modal Header -->
     <div class="px-6 sm:px-10 py-6 border-b border-white/10 flex items-center justify-between gap-4 shrink-0">
       <h2 id="booking-modal-title" class="text-2xl sm:text-3xl font-normal tracking-tight">
-        Pedir <span class="font-editorial-italic text-[1.15em]">Cita</span>
+        {{ t.get('modal_title_a', 'Pedir') }} <span class="font-editorial-italic text-[1.15em]">{{ t.get('modal_title_b', 'Cita') }}</span>
       </h2>
-      <button type="button" onclick="closeBookingModal()" class="w-10 h-10 rounded-full border border-white/20 hover:bg-white hover:text-nova-ink transition-colors flex items-center justify-center cursor-pointer" aria-label="Cerrar ventana de cita">
+      <button type="button" onclick="closeBookingModal()" class="w-10 h-10 rounded-full border border-white/20 hover:bg-white hover:text-nova-ink transition-colors flex items-center justify-center cursor-pointer" aria-label="Cerrar">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
@@ -951,15 +968,15 @@
       <aside class="lg:col-span-3 px-6 sm:px-8 py-6 border-b lg:border-b-0 lg:border-r border-white/10 flex lg:flex-col gap-4 lg:gap-6 text-xs">
         <div id="step-ind-1" class="flex items-center gap-2.5 text-white font-medium">
           <span class="w-6 h-6 rounded-full border border-white flex items-center justify-center text-[11px]">01</span>
-          <span>Tratamiento</span>
+          <span>{{ t.get('modal_s1', 'Tratamiento') }}</span>
         </div>
         <div id="step-ind-2" class="flex items-center gap-2.5 text-white/45">
           <span class="w-6 h-6 rounded-full border border-white/30 flex items-center justify-center text-[11px]">02</span>
-          <span>Tus datos</span>
+          <span>{{ t.get('modal_s2', 'Tus datos') }}</span>
         </div>
         <div id="step-ind-3" class="flex items-center gap-2.5 text-white/45">
           <span class="w-6 h-6 rounded-full border border-white/30 flex items-center justify-center text-[11px]">03</span>
-          <span>Confirmación</span>
+          <span>{{ t.get('modal_s3', 'Confirmación') }}</span>
         </div>
       </aside>
 
@@ -968,9 +985,9 @@
         <!-- STEP 1: Service & Doctor -->
         <div id="booking-step-1" class="space-y-7">
           <div>
-            <p class="text-xs uppercase tracking-wider text-white/60 mb-3">1. Selecciona el tratamiento</p>
+            <p class="text-xs uppercase tracking-wider text-white/60 mb-3">{{ t.get('modal_pick_svc', '1. Selecciona el tratamiento') }}</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5" id="modal-services-grid">
-              {% for s in servicios_list[:9] %}
+              {% for s in servicios_list[:12] %}
               {% set s_lbl = s.nombre or 'Consulta General' %}
               <button type="button" class="svc-chip text-left px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-xs sm:text-[13px] transition-all flex items-center gap-2.5 cursor-pointer" data-service="{{ s_lbl }}" onclick="selectBookingService(this)">
                 {% if s.imagen %}
@@ -983,17 +1000,23 @@
           </div>
 
           <div>
-            <p class="text-xs uppercase tracking-wider text-white/60 mb-3">2. Elige especialista (opcional)</p>
+            <p class="text-xs uppercase tracking-wider text-white/60 mb-3">{{ t.get('modal_pick_doc', '2. Elige especialista (opcional)') }}</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5" id="modal-doctors-grid">
-              <button type="button" class="doc-chip text-left px-3.5 py-2.5 rounded-xl bg-white text-nova-ink border border-white text-xs sm:text-[13px] font-medium transition-all flex items-center gap-2.5 cursor-pointer" data-doctor="Primer especialista disponible" onclick="selectBookingDoctor(this)">
+              <button type="button" class="doc-chip text-left px-3.5 py-2.5 rounded-xl bg-white text-nova-ink border border-white text-xs sm:text-[13px] font-medium transition-all flex items-center gap-2.5 cursor-pointer" data-doctor="{{ t.get('modal_no_pref_val', 'Primer especialista disponible') }}" onclick="selectBookingDoctor(this)">
                 <span class="w-7 h-7 rounded-full bg-nova-ink/10 flex items-center justify-center text-[10px] font-bold shrink-0">✓</span>
-                <span class="truncate">Sin preferencia</span>
+                <span class="truncate">{{ t.get('modal_no_pref', 'Sin preferencia') }}</span>
               </button>
-              {% for doc in equipo_list[:5] %}
-              {% set d_full = (doc.prefijo or 'Dr.') ~ ' ' ~ (doc.nombre or 'Especialista') %}
+              {% for doc in equipo_list[:12] %}
+              {% set d_title = (doc.titulo or doc.prefijo or '')|trim %}
+              {% set d_name = (doc.nombre or 'Especialista')|trim %}
+              {% set d_full = (d_title ~ ' ' ~ d_name) if d_title else d_name %}
+              {% set d_parts = d_name.split(' ') %}
+              {% set d_init = (d_parts[0][:1] ~ (d_parts[1][:1] if d_parts|length > 1 else d_parts[0][1:2]))|upper %}
               <button type="button" class="doc-chip text-left px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-xs sm:text-[13px] transition-all flex items-center gap-2.5 cursor-pointer" data-doctor="{{ d_full }}" onclick="selectBookingDoctor(this)">
                 {% if doc.imagen %}
-                <img src="{{ doc.imagen }}" alt="" class="w-7 h-7 rounded-full object-cover object-top shrink-0"/>
+                <img src="{{ doc.imagen }}" alt="{{ d_full }}" class="w-7 h-7 rounded-full object-cover object-top shrink-0"/>
+                {% else %}
+                <span class="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center text-[10px] font-semibold shrink-0">{{ d_init }}</span>
                 {% endif %}
                 <span class="truncate">{{ d_full }}</span>
               </button>
@@ -1003,7 +1026,7 @@
 
           <div class="flex justify-end pt-4 border-t border-white/10">
             <button id="btn-to-step-2" type="button" onclick="goBookingStep(2)" class="px-6 py-3 rounded-full bg-white text-nova-ink font-medium text-xs sm:text-sm hover:bg-white/90 transition-colors cursor-pointer">
-              ( Siguiente )
+              {{ t.get('modal_next', '( Siguiente )') }}
             </button>
           </div>
         </div>
@@ -1012,32 +1035,32 @@
         <div id="booking-step-2" class="hidden space-y-6">
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label for="bk-name" class="block text-xs text-white/70 mb-1.5">Nombre completo *</label>
-              <input id="bk-name" type="text" required placeholder="Ej. Laura García" class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/15 text-sm text-white placeholder-white/40 focus:outline-none focus:border-white"/>
+              <label for="bk-name" class="block text-xs text-white/70 mb-1.5">{{ t.get('modal_name', 'Nombre completo *') }}</label>
+              <input id="bk-name" type="text" required placeholder="Laura García" class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/15 text-sm text-white placeholder-white/40 focus:outline-none focus:border-white"/>
             </div>
             <div>
-              <label for="bk-phone" class="block text-xs text-white/70 mb-1.5">Teléfono móvil *</label>
-              <input id="bk-phone" type="tel" required placeholder="Ej. 612 345 678" class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/15 text-sm text-white placeholder-white/40 focus:outline-none focus:border-white"/>
+              <label for="bk-phone" class="block text-xs text-white/70 mb-1.5">{{ t.get('modal_phone', 'Teléfono móvil *') }}</label>
+              <input id="bk-phone" type="tel" required placeholder="612 345 678" class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/15 text-sm text-white placeholder-white/40 focus:outline-none focus:border-white"/>
             </div>
             <div>
-              <label for="bk-email" class="block text-xs text-white/70 mb-1.5">Correo electrónico</label>
+              <label for="bk-email" class="block text-xs text-white/70 mb-1.5">{{ t.get('modal_email', 'Correo electrónico') }}</label>
               <input id="bk-email" type="email" placeholder="laura@correo.es" class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/15 text-sm text-white placeholder-white/40 focus:outline-none focus:border-white"/>
             </div>
           </div>
 
           <div>
-            <label for="bk-notes" class="block text-xs text-white/70 mb-1.5">Preferencia de horario o comentario</label>
-            <textarea id="bk-notes" rows="3" placeholder="Ej. Prefiero mañanas o tardes a partir de las 17:00..." class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/15 text-sm text-white placeholder-white/40 focus:outline-none focus:border-white resize-none"></textarea>
+            <label for="bk-notes" class="block text-xs text-white/70 mb-1.5">{{ t.get('modal_notes', 'Preferencia de horario o comentario') }}</label>
+            <textarea id="bk-notes" rows="3" placeholder="{{ t.get('modal_notes_ph', 'Ej. Prefiero mañanas o tardes a partir de las 17:00...') }}" class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/15 text-sm text-white placeholder-white/40 focus:outline-none focus:border-white resize-none"></textarea>
           </div>
 
-          <p id="bk-error" class="hidden text-xs text-amber-300">Por favor, indica tu nombre y teléfono para continuar.</p>
+          <p id="bk-error" class="hidden text-xs text-amber-300">{{ t.get('modal_err', 'Por favor, indica tu nombre y teléfono para continuar.') }}</p>
 
           <div class="flex items-center justify-between pt-4 border-t border-white/10">
             <button type="button" onclick="goBookingStep(1)" class="text-xs sm:text-sm text-white/75 hover:text-white cursor-pointer">
-              ( Atrás )
+              {{ t.get('modal_back', '( Atrás )') }}
             </button>
             <button type="button" onclick="confirmBookingSummary()" class="px-6 py-3 rounded-full bg-white text-nova-ink font-medium text-xs sm:text-sm hover:bg-white/90 transition-colors cursor-pointer">
-              ( Siguiente )
+              {{ t.get('modal_next', '( Siguiente )') }}
             </button>
           </div>
         </div>
@@ -1047,31 +1070,31 @@
           <div class="space-y-2">
             <span class="inline-flex items-center gap-2 text-xs text-emerald-300 font-medium">
               <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-              Solicitud preparada
+              {{ t.get('modal_ready', 'Solicitud preparada') }}
             </span>
-            <h3 class="text-2xl font-normal">¡Gracias, <span id="sum-name" class="font-editorial-italic text-[1.15em]"></span>!</h3>
-            <p class="text-sm text-white/75">Revisa el resumen de tu cita en {{ clinic_name }} y confírmala al instante por WhatsApp o teléfono.</p>
+            <h3 class="text-2xl font-normal">{{ t.get('modal_thanks', '¡Gracias,') }} <span id="sum-name" class="font-editorial-italic text-[1.15em]"></span></h3>
+            <p class="text-sm text-white/75">{{ t.get('modal_summary', 'Revisa el resumen de tu cita y confírmala al instante por WhatsApp o teléfono.') }}</p>
           </div>
 
           <div class="rounded-2xl bg-white/10 border border-white/10 p-5 space-y-2.5 text-sm">
-            <div class="flex justify-between gap-4"><span class="text-white/60">Tratamiento</span><span id="sum-service" class="font-medium text-right"></span></div>
-            <div class="flex justify-between gap-4"><span class="text-white/60">Especialista</span><span id="sum-doctor" class="font-medium text-right"></span></div>
-            <div class="flex justify-between gap-4"><span class="text-white/60">Teléfono</span><span id="sum-phone" class="font-medium text-right"></span></div>
+            <div class="flex justify-between gap-4"><span class="text-white/60">{{ t.get('modal_lbl_svc', 'Tratamiento') }}</span><span id="sum-service" class="font-medium text-right"></span></div>
+            <div class="flex justify-between gap-4"><span class="text-white/60">{{ t.get('modal_lbl_doc', 'Especialista') }}</span><span id="sum-doctor" class="font-medium text-right"></span></div>
+            <div class="flex justify-between gap-4"><span class="text-white/60">{{ t.get('modal_lbl_phone', 'Teléfono') }}</span><span id="sum-phone" class="font-medium text-right"></span></div>
           </div>
 
           <div class="flex flex-col sm:flex-row items-center gap-3 pt-2">
             <a id="sum-wa-link" href="{{ negocio.whatsapp_url or '#contacto' }}" target="_blank" rel="noopener" class="w-full sm:flex-1 py-3.5 px-6 rounded-full bg-white text-nova-ink font-semibold text-sm text-center hover:bg-white/90 transition-colors">
-              Confirmar cita por WhatsApp
+              {{ t.get('modal_confirm_wa', 'Confirmar cita por WhatsApp') }}
             </a>
             {% if negocio.telefono %}
             <a href="tel:{{ negocio.telefono }}" class="w-full sm:w-auto py-3.5 px-6 rounded-full border border-white/25 text-white text-sm text-center hover:bg-white/10 transition-colors">
-              Llamar {{ negocio.telefono }}
+              {{ t.get('cta_call', 'Llamar') }} {{ negocio.telefono }}
             </a>
             {% endif %}
           </div>
 
           <div class="pt-2">
-            <button type="button" onclick="goBookingStep(2)" class="text-xs text-white/65 hover:text-white cursor-pointer">( Editar datos )</button>
+            <button type="button" onclick="goBookingStep(2)" class="text-xs text-white/65 hover:text-white cursor-pointer">{{ t.get('modal_edit', '( Editar datos )') }}</button>
           </div>
         </div>
       </div>

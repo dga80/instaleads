@@ -128,15 +128,15 @@
   <div class="il-left">
     <span class="il-dot" aria-hidden="true"></span>
     <div class="il-text">
-      <div class="il-title"><span class="il-marquee">Propuesta para {{ negocio.nombre }}, contacta por WhatsApp y hablamos</span></div>
-      <div class="il-sub">{{ propuesta.oferta_resumen if propuesta is defined else 'Lista en 48h · Dominio + mantenimiento incluido' }}</div>
+      <div class="il-title"><span class="il-marquee">{{ propuesta.titulo_barra if propuesta is defined and propuesta.titulo_barra else ('Propuesta para ' ~ (negocio.nombre or 'tu negocio') ~ ', contacta por WhatsApp y hablamos') }}</span></div>
+      <div class="il-sub">{{ propuesta.oferta_resumen if propuesta is defined and propuesta.oferta_resumen else 'Lista en 72 h hábiles · Dominio + mantenimiento incluido' }}</div>
     </div>
   </div>
   <div class="il-actions">
     <a id="il-proposal-cta"
        href="{{ propuesta.cta_url if propuesta is defined else 'https://dga-creative.netlify.app/' }}"
        target="_blank"
-       rel="noopener noreferrer">¿Hablamos? &rarr;</a>
+       rel="noopener noreferrer">{{ propuesta.cta_texto if propuesta is defined and propuesta.cta_texto else '¿Hablamos?' }} &rarr;</a>
   </div>
 </div>
 

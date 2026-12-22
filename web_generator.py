@@ -512,7 +512,7 @@ def optimizar_imagenes_en_paralelo(
     url_rules = url_rules or {}
     images_dir.mkdir(parents=True, exist_ok=True)
     mapping: Dict[str, str] = {}
-    with ThreadPoolExecutor(max_workers=min(8, len(unique_urls))) as pool:
+    with ThreadPoolExecutor(max_workers=min(12, len(unique_urls))) as pool:
         futures = {}
         for u in unique_urls:
             rule = url_rules.get(u, {})
@@ -524,7 +524,7 @@ def optimizar_imagenes_en_paralelo(
                     rule.get("prefix", "media"),
                     rule.get("max_width", max_width),
                     82,
-                    12,
+                    int(rule.get("timeout", 6)),
                     int(rule.get("min_width", 0)),
                     int(rule.get("min_height", 0)),
                     bool(rule.get("require_landscape", False)),
@@ -548,7 +548,7 @@ def descargar_imagenes_en_paralelo(urls: List[str]) -> Dict[str, str]:
         return {}
 
     mapping = {}
-    with ThreadPoolExecutor(max_workers=min(8, len(unique_urls))) as pool:
+    with ThreadPoolExecutor(max_workers=min(12, len(unique_urls))) as pool:
         futures = {pool.submit(descargar_imagen_a_base64, u): u for u in unique_urls}
         for f in futures:
             orig = futures[f]
@@ -851,6 +851,175 @@ DENTAL_EDITORIAL_STOCK = {
         "https://images.unsplash.com/photo-1598256989800-fe5f95da9787?w=600&auto=format&fit=crop&q=80",
     ],
 }
+
+
+DENTAL_I18N: Dict[str, Dict[str, str]] = {
+    "es": {
+        "lang": "es",
+        "nav_about": "Nosotros",
+        "nav_services": "Tratamientos",
+        "nav_why": "¿Por qué?",
+        "nav_testimonials": "Testimonios",
+        "nav_team": "Equipo",
+        "nav_contact": "Contacto",
+        "cta_book": "( Pedir Cita )",
+        "cta_book_now": "( Pedir Cita Ahora )",
+        "cta_explore": "Explorar tratamientos",
+        "cta_clinic": "( Conoce la clínica )",
+        "cta_card_book": "Pedir Cita",
+        "cta_call": "Llamar",
+        "reviews_word": "reseñas",
+        "sec_about": "Nosotros",
+        "sec_services": "Tratamientos",
+        "sec_why": "¿Por qué nosotros?",
+        "sec_testimonials": "Testimonios",
+        "sec_team": "Equipo",
+        "sec_gallery": "Instalaciones",
+        "srv_h2_a": "Transformando sonrisas con",
+        "srv_h2_b": "tratamientos modernos",
+        "srv_sub": "Desde estética dental e implantología hasta ortodoncia invisible, cada procedimiento se planifica a medida para tu comodidad.",
+        "why_h2_a": "Soluciones expertas",
+        "why_h2_b": "con un toque de innovación",
+        "why_sub": "Combinamos criterio médico, tecnología digital y trato humano para que cuidar tu sonrisa sea sencillo.",
+        "tst_h2_a": "Detrás de cada sonrisa hay una",
+        "tst_h2_b": "historia",
+        "tst_sub_prefix": "Opiniones de pacientes que han confiado su salud bucodental a",
+        "team_h2_a": "Nuestro equipo de especialistas está comprometido con ofrecerte una",
+        "team_h2_b": "atención dental personalizada",
+        "team_h2_c": "y de máxima calidad.",
+        "team_spec_label": "(Especialización)",
+        "team_book_with": "Pedir cita con",
+        "team_prev": "Especialista anterior",
+        "team_next": "Siguiente especialista",
+        "gal_h2_a": "Espacios reales pensados para tu",
+        "gal_h2_b": "tranquilidad",
+        "mutuas_label": "(Mutuas)",
+        "footer_menu": "Menú",
+        "footer_contact": "Contacto",
+        "footer_directions": "Cómo llegar",
+        "footer_rights": "Todos los derechos reservados.",
+        "footer_wa": "WhatsApp Directo",
+        "modal_title_a": "Pedir",
+        "modal_title_b": "Cita",
+        "modal_s1": "Tratamiento",
+        "modal_s2": "Tus datos",
+        "modal_s3": "Confirmación",
+        "modal_pick_svc": "1. Selecciona el tratamiento",
+        "modal_pick_doc": "2. Elige especialista (opcional)",
+        "modal_no_pref": "Sin preferencia",
+        "modal_no_pref_val": "Primer especialista disponible",
+        "modal_next": "( Siguiente )",
+        "modal_back": "( Atrás )",
+        "modal_name": "Nombre completo *",
+        "modal_phone": "Teléfono móvil *",
+        "modal_email": "Correo electrónico",
+        "modal_notes": "Preferencia de horario o comentario",
+        "modal_notes_ph": "Ej. Prefiero mañanas o tardes a partir de las 17:00...",
+        "modal_err": "Por favor, indica tu nombre y teléfono para continuar.",
+        "modal_ready": "Solicitud preparada",
+        "modal_thanks": "¡Gracias,",
+        "modal_summary": "Revisa el resumen de tu cita y confírmala al instante por WhatsApp o teléfono.",
+        "modal_lbl_svc": "Tratamiento",
+        "modal_lbl_doc": "Especialista",
+        "modal_lbl_phone": "Teléfono",
+        "modal_confirm_wa": "Confirmar cita por WhatsApp",
+        "modal_edit": "( Editar datos )",
+        "bar_title_tpl": "Propuesta para {nombre}, contacta por WhatsApp y hablamos",
+        "bar_offer": "Lista en 72 h hábiles · Dominio + mantenimiento incluido",
+        "bar_cta": "¿Hablamos?",
+    },
+    "ca": {
+        "lang": "ca",
+        "nav_about": "Nosaltres",
+        "nav_services": "Tractaments",
+        "nav_why": "Per què?",
+        "nav_testimonials": "Testimonis",
+        "nav_team": "Equip",
+        "nav_contact": "Contacte",
+        "cta_book": "( Demanar Cita )",
+        "cta_book_now": "( Demanar Cita Ara )",
+        "cta_explore": "Explorar tractaments",
+        "cta_clinic": "( Coneix la clínica )",
+        "cta_card_book": "Demanar Cita",
+        "cta_call": "Trucar",
+        "reviews_word": "ressenyes",
+        "sec_about": "Nosaltres",
+        "sec_services": "Tractaments",
+        "sec_why": "Per què nosaltres?",
+        "sec_testimonials": "Testimonis",
+        "sec_team": "Equip",
+        "sec_gallery": "Instal·lacions",
+        "srv_h2_a": "Transformant somriures amb",
+        "srv_h2_b": "tractaments moderns",
+        "srv_sub": "Des d'estètica dental i implantologia fins a ortodòncia invisible, cada procediment es planifica a mida per a la teva comoditat.",
+        "why_h2_a": "Solucions expertes",
+        "why_h2_b": "amb un toc d'innovació",
+        "why_sub": "Combinem criteri mèdic, tecnologia digital i tracte humà perquè cuidar el teu somriure sigui senzill.",
+        "tst_h2_a": "Darrere de cada somriure hi ha una",
+        "tst_h2_b": "història",
+        "tst_sub_prefix": "Opinions de pacients que han confiat la seva salut bucodental a",
+        "team_h2_a": "El nostre equip de professionals està compromès a oferir-te una",
+        "team_h2_b": "atenció dental personalitzada",
+        "team_h2_c": "i de màxima qualitat.",
+        "team_spec_label": "(Especialització)",
+        "team_book_with": "Demanar cita amb",
+        "team_prev": "Especialista anterior",
+        "team_next": "Següent especialista",
+        "gal_h2_a": "Espais reals pensats per a la teva",
+        "gal_h2_b": "tranquil·litat",
+        "mutuas_label": "(Mútues)",
+        "footer_menu": "Menú",
+        "footer_contact": "Contacte",
+        "footer_directions": "Com arribar-hi",
+        "footer_rights": "Tots els drets reservats.",
+        "footer_wa": "WhatsApp Directe",
+        "modal_title_a": "Demanar",
+        "modal_title_b": "Cita",
+        "modal_s1": "Tractament",
+        "modal_s2": "Les teves dades",
+        "modal_s3": "Confirmació",
+        "modal_pick_svc": "1. Selecciona el tractament",
+        "modal_pick_doc": "2. Tria especialista (opcional)",
+        "modal_no_pref": "Sense preferència",
+        "modal_no_pref_val": "Primer especialista disponible",
+        "modal_next": "( Següent )",
+        "modal_back": "( Enrere )",
+        "modal_name": "Nom complet *",
+        "modal_phone": "Telèfon mòbil *",
+        "modal_email": "Correu electrònic",
+        "modal_notes": "Preferència d'horari o comentari",
+        "modal_notes_ph": "Ex. Prefereixo matins o tardes a partir de les 17:00...",
+        "modal_err": "Si us plau, indica el teu nom i telèfon per continuar.",
+        "modal_ready": "Sol·licitud preparada",
+        "modal_thanks": "Gràcies,",
+        "modal_summary": "Revisa el resum de la teva cita i confirma-la a l'instant per WhatsApp o telèfon.",
+        "modal_lbl_svc": "Tractament",
+        "modal_lbl_doc": "Especialista",
+        "modal_lbl_phone": "Telèfon",
+        "modal_confirm_wa": "Confirmar cita per WhatsApp",
+        "modal_edit": "( Editar dades )",
+        "bar_title_tpl": "Proposta per a {nombre}, contacta per WhatsApp i en parlem",
+        "bar_offer": "Llista en 72 h hàbils · Domini + manteniment inclòs",
+        "bar_cta": "En parlem?",
+    },
+}
+
+
+def _resolver_idioma(enr: Dict[str, Any]) -> str:
+    explicit = str(enr.get("idioma") or "").strip().lower()
+    if explicit.startswith("ca"):
+        return "ca"
+    if explicit.startswith("es"):
+        return "es"
+    # Detección suave si Muse inyecta contenido en catalán sin indicar idioma explícito
+    sample = " ".join([
+        str(enr.get("horario") or ""),
+        str(enr.get("subtitulo") or ""),
+        str(enr.get("about_texto") or ""),
+        json.dumps(enr.get("equipo") or [], ensure_ascii=False)[:400],
+    ]).lower()
+    ca_hits = sum(1 for tok in ("dilluns", "divendres", "odontòleg", "odontòloga", "estètica", "somriure", "nosaltres", "tractaments", "mèdica", "amb ") if tok in sample)
+    return "ca" if ca_hits >= 2 else "es"
 
 
 def _es_clinica_dental(categoria: str = "", nombre: str = "", subnicho: str = "", plantilla: str = "") -> bool:
@@ -1331,8 +1500,15 @@ def generar_web_comercio(
                     lead["tiene_web"] = True
                     break
 
+    # Determinar fast-path desde el inicio para evitar scrapeos lentos (Apify/subpáginas/Gemini) cuando el agente ya aporta datos
+    use_fast_path = bool(enr.get("skip_gemini")) or (
+        isinstance(enr.get("servicios"), list)
+        and len(enr["servicios"]) >= 3
+        and bool(enr.get("about_texto") or enr.get("equipo") or enr.get("subtitulo"))
+    )
+
     web_info = {}
-    if web_existente:
+    if web_existente and not use_fast_path:
         web_info = extraer_contenido_web_existente(web_existente)
         if not telefono and web_info.get("telefonos"):
             telefono = web_info["telefonos"][0]
@@ -1340,11 +1516,23 @@ def generar_web_comercio(
         if not lead.get("email") and web_info.get("emails"):
             lead["email"] = web_info["emails"][0]
 
-    # 2. Extraer datos del perfil de Instagram
-    ig_data = obtener_datos_completos_instagram(handle, nombre, categoria, ciudad)
+    # 2. Extraer datos del perfil de Instagram (saltar Apify en fast-path cuando Muse ya aporta contenido enriquecido)
+    if use_fast_path:
+        clean_h = handle.lstrip("@").strip("/").split("/")[-1] if handle else ""
+        ig_data = {
+            "username": clean_h,
+            "biografia": enr.get("about_texto") or enr.get("subtitulo") or "",
+            "avatar_url": enr.get("logo_url") or "",
+            "avatar": enr.get("logo_url") or "",
+            "posts": [],
+            "fuente": "agent_enriched",
+            "exito_real": True,
+        }
+    else:
+        ig_data = obtener_datos_completos_instagram(handle, nombre, categoria, ciudad)
 
     # Si no se encontró web en lead pero el perfil de Instagram tiene una web propia
-    if (not web_existente or any(ign in web_existente.lower() for ign in DIRECTORY_DOMAINS)):
+    if (not use_fast_path) and (not web_existente or any(ign in web_existente.lower() for ign in DIRECTORY_DOMAINS)):
         ig_web = ig_data.get("sitio_web") or ig_data.get("external_url")
         if ig_web and ig_web.startswith("http") and not any(ign in ig_web.lower() for ign in DIRECTORY_DOMAINS):
             web_existente = ig_web
@@ -1366,11 +1554,6 @@ def generar_web_comercio(
             ig_data["avatar"] = web_info["imagenes"][0]
 
     # 3. Estructurar contenidos, copy persuasivo y decisiones de diseño con Gemini (o fast-path si Muse ya envió contenido estructurado)
-    use_fast_path = bool(enr.get("skip_gemini")) or (
-        isinstance(enr.get("servicios"), list)
-        and len(enr["servicios"]) >= 3
-        and bool(enr.get("about_texto") or enr.get("equipo") or enr.get("subtitulo"))
-    )
     web_content = estructurar_contenido_con_gemini(
         nombre=nombre,
         categoria=categoria,
@@ -1463,10 +1646,35 @@ def generar_web_comercio(
             for idx, item in enumerate(enr["equipo"]):
                 if not isinstance(item, dict):
                     continue
-                doc = dict(item)
-                if not doc.get("imagen") and es_dental_ctx:
-                    doc["imagen"] = DENTAL_EDITORIAL_STOCK["team"][idx % len(DENTAL_EDITORIAL_STOCK["team"])]
-                eq_in.append(doc)
+                foto_real = (
+                    item.get("foto")
+                    or item.get("imagen")
+                    or item.get("image_url")
+                    or item.get("photo_url")
+                    or ""
+                ).strip()
+                bio_real = (item.get("descripcion") or item.get("bio") or "").strip()
+                titulo_real = (item.get("titulo") or item.get("prefijo") or "").strip()
+                esps_raw = item.get("especialidades")
+                if isinstance(esps_raw, list):
+                    esps_clean = [str(e).strip() for e in esps_raw if str(e).strip()]
+                elif isinstance(esps_raw, str) and esps_raw.strip():
+                    esps_clean = [e.strip() for e in esps_raw.split(",") if e.strip()]
+                else:
+                    esps_clean = []
+                doc = {
+                    "prefijo": titulo_real,
+                    "titulo": titulo_real,
+                    "nombre": (item.get("nombre") or "").strip(),
+                    "cargo": (item.get("cargo") or "").strip(),
+                    "especialidades": esps_clean,
+                    "bio": bio_real,
+                    "descripcion": bio_real,
+                    "imagen": foto_real,
+                    "es_real": True,
+                }
+                if doc["nombre"]:
+                    eq_in.append(doc)
             if eq_in:
                 web_content["equipo"] = eq_in
 
@@ -1577,7 +1785,7 @@ def generar_web_comercio(
     for t_item in web_content.get("testimonios", []):
         _queue_img(t_item.get("avatar"), min_width=100, max_width=300, prefix="av")
     for eq_item in web_content.get("equipo", []):
-        _queue_img(eq_item.get("imagen"), min_width=320 if es_dental_ctx else 0, max_width=900, prefix="team")
+        _queue_img(eq_item.get("imagen"), min_width=120 if eq_item.get("es_real") else (320 if es_dental_ctx else 0), max_width=900, prefix="team")
     _queue_img(ig_data.get("avatar_url"), max_width=512, prefix="avatar")
     _queue_img(ig_data.get("avatar"), max_width=512, prefix="avatar")
     for p in ig_data.get("posts", []):
@@ -1701,10 +1909,14 @@ def generar_web_comercio(
                 web_content["cta_image_url"] = rel
         for idx, eq_item in enumerate(web_content.get("equipo", [])):
             if not _is_local_img(eq_item.get("imagen", "")):
-                fb_u = DENTAL_EDITORIAL_STOCK["team"][idx % len(DENTAL_EDITORIAL_STOCK["team"])]
-                rel = descargar_y_optimizar_webp(fb_u, images_dir, prefix="team", max_width=900, timeout=10)
-                if rel:
-                    eq_item["imagen"] = rel
+                if eq_item.get("es_real"):
+                    # NUNCA sustituir a un profesional real por una cara de stock: la plantilla renderizará sus iniciales
+                    eq_item["imagen"] = ""
+                else:
+                    fb_u = DENTAL_EDITORIAL_STOCK["team"][idx % len(DENTAL_EDITORIAL_STOCK["team"])]
+                    rel = descargar_y_optimizar_webp(fb_u, images_dir, prefix="team", max_width=900, timeout=6)
+                    if rel:
+                        eq_item["imagen"] = rel
         for idx, w_item in enumerate(web_content.get("por_que_nosotros", [])):
             if not _is_local_img(w_item.get("imagen", "")):
                 fb_u = DENTAL_EDITORIAL_STOCK["why_us"][idx % len(DENTAL_EDITORIAL_STOCK["why_us"])]
@@ -1784,7 +1996,17 @@ def generar_web_comercio(
         cta_url = f"https://api.whatsapp.com/send?phone={prop_wa_digits}&text={urllib.parse.quote(cta_msg)}"
     else:
         cta_url = os.getenv("PROPOSAL_CTA_URL", "https://dga-creative.netlify.app/").strip() or "https://dga-creative.netlify.app/"
-    oferta_resumen = os.getenv("PROPOSAL_OFFER_TAG", "Lista en 48h · Dominio + mantenimiento incluido").strip()
+    idioma_demo = _resolver_idioma(enr)
+    i18n_ctx = dict(DENTAL_I18N.get(idioma_demo, DENTAL_I18N["es"]))
+
+    raw_env_offer = os.getenv("PROPOSAL_OFFER_TAG", "").strip()
+    if raw_env_offer and "48h" not in raw_env_offer.lower() and "48 h" not in raw_env_offer.lower() and idioma_demo == "es":
+        oferta_resumen = raw_env_offer
+    else:
+        oferta_resumen = i18n_ctx["bar_offer"]
+
+    titulo_barra = i18n_ctx["bar_title_tpl"].format(nombre=nombre)
+    cta_texto_barra = i18n_ctx["bar_cta"]
 
     # Preparar datos para la plantilla Jinja2 según el arquetipo oficial de Stitch
     template_name = design_tokens.get("template_file", "stitch_luxury_glow.html")
@@ -1819,11 +2041,14 @@ def generar_web_comercio(
         design=design_tokens,
         web=web_content,
         web_info=web_info,
+        i18n=i18n_ctx,
         propuesta={
             "tracking_url": tracking_url,
             "slug": slug,
             "cta_url": cta_url,
             "oferta_resumen": oferta_resumen,
+            "titulo_barra": titulo_barra,
+            "cta_texto": cta_texto_barra,
         },
     )
 

@@ -700,6 +700,7 @@ def create_agent_router(
                         "type": "object",
                         "description": "Datos e imágenes reales investigados por el agente para personalizar la web sin datos genéricos.",
                         "properties": {
+                            "idioma": {"type": "string", "enum": ["es", "ca"], "description": "Idioma de los textos fijos de la plantilla y banner ('es' castellano o 'ca' catalán)."},
                             "nombre": {"type": "string"},
                             "direccion": {"type": "string"},
                             "ciudad": {"type": "string"},
@@ -734,7 +735,7 @@ def create_agent_router(
                             "cta_subtitulo": {"type": "string"},
                             "tagline_footer": {"type": "string"},
                             "servicios": {"type": "array", "items": {"type": "object"}, "description": "Lista de tratamientos: [{nombre, nombre_normal, nombre_cursiva, descripcion, imagen}]"},
-                            "equipo": {"type": "array", "items": {"type": "object"}, "description": "Lista de doctores: [{prefijo, nombre, cargo, especialidades, bio, imagen}]"},
+                            "equipo": {"type": "array", "items": {"type": "object"}, "description": "Lista de profesionales: [{nombre, cargo, descripcion, foto, titulo?, especialidades?}]. Si falta foto o falla descarga se muestra avatar de iniciales (nunca foto de stock)."},
                             "testimonios": {"type": "array", "items": {"type": "object"}, "description": "Lista de reseñas: [{nombre, tratamiento, puntuacion, texto, avatar}]"},
                             "por_que_nosotros": {"type": "array", "items": {"type": "object"}, "description": "4 pilares: [{numero, titulo, etiqueta, descripcion, imagen}]"},
                             "skip_gemini": {"type": "boolean", "default": False}

@@ -741,7 +741,7 @@ Debes evaluar y responder:
    - Si YA TIENEN WEB: di que has visto su trabajo y su web actual ({web_existente}), y que has preparado una web demo interactiva con el contenido de su propia página como propuesta de rediseño y modernización mobile-first.
    - Si NO TIENEN WEB: di que has visto su trabajo en Instagram y que has preparado una web demo interactiva utilizando contenido de su propio perfil, pensada para potenciar su imagen y captar clientes desde el móvil.
    - Incluye el enlace directo a la maqueta ({demo_url or 'https://...'}), SIN añadir frases como "enlace 100% seguro sin descargas ni registros".
-   - Menciona de forma natural que se entrega llave en mano en 48h con dominio propio, alojamiento rápido y mantenimiento mensual incluido (referencia: alta reducida {setup_eur} € + cuota mensual desde {monthly_eur} €/mes) para que no tengan que ocuparse de nada técnico.
+   - Menciona de forma natural que se entrega llave en mano en 72 h hábiles con dominio propio, alojamiento rápido y mantenimiento mensual incluido (referencia: alta reducida {setup_eur} € + cuota mensual desde {monthly_eur} €/mes) para que no tengan que ocuparse de nada técnico.
    - Pregunta qué les parece y ofrece comentarlo 2 minutos sin compromiso.
    - Remata con la firma exacta:
      Un saludo,
@@ -824,13 +824,13 @@ def construir_pitch_plantilla(nombre_negocio: str, demo_url: str = "", tiene_ig:
             f"¡Hola equipo de {nombre_negocio}!\n\n"
             f"Soy Daniel García. He visto vuestro trabajo y os he preparado una web demo interactiva lista para captar clientes desde el móvil:\n\n"
             f"👉{link_texto}\n\n"
-            f"Si os gusta cómo queda, la activamos llave en mano en 48h con vuestro propio dominio mediante nuestro Pack Todo Incluido: puesta en marcha de {setup_eur} € + cuota de {monthly_eur} €/mes (hosting ultrarrápido, SSL, cambios mensuales de fotos/textos y botón directo a WhatsApp/reservas, sin permanencia).\n\n"
+            f"Si os gusta cómo queda, la activamos llave en mano en 72 h hábiles con vuestro propio dominio mediante nuestro Pack Todo Incluido: puesta en marcha de {setup_eur} € + cuota de {monthly_eur} €/mes (hosting ultrarrápido, SSL, cambios mensuales de fotos/textos y botón directo a WhatsApp/reservas, sin permanencia).\n\n"
             f"¿Qué os parece? Si os encaja, lo comentamos 2 minutos sin compromiso.\n\n"
             f"{firma}"
         )
         seguimiento = (
             f"¡Hola de nuevo equipo de {nombre_negocio}!\n\n"
-            f"Os escribí hace un par de días con la web demo que ya tenéis prácticamente lista para activar en 48h:{link_texto}\n\n"
+            f"Os escribí hace un par de días con la web demo que ya tenéis prácticamente lista para activar en 72 h hábiles:{link_texto}\n\n"
             f"Con el Pack Todo Incluido ({setup_eur} € de alta + {monthly_eur} €/mes sin permanencia) nos encargamos de dominio, hosting, mantenimiento y cambios mensuales para que no tengáis que tocar nada técnico.\n\n"
             f"¿Tenéis 2 minutos esta semana para verlo sin compromiso?\n\n"
             f"{firma_seguimiento}"
@@ -840,7 +840,7 @@ def construir_pitch_plantilla(nombre_negocio: str, demo_url: str = "", tiene_ig:
             f"¡Hola equipo de {nombre_negocio}!\n\n"
             f"Soy Daniel García. He visto vuestro trabajo y vuestra web actual ({web_existente or 'actual'}), y os he preparado una web demo interactiva con vuestro propio contenido como propuesta de rediseño y modernización mobile-first:\n\n"
             f"👉{link_texto}\n\n"
-            f"La entrego llave en mano en 48h con alojamiento ultrarrápido, soporte y mantenimiento mensual incluido para que no tengáis que preocuparos de nada técnico.\n\n"
+            f"La entrego llave en mano en 72 h hábiles con alojamiento ultrarrápido, soporte y mantenimiento mensual incluido para que no tengáis que preocuparos de nada técnico.\n\n"
             f"¿Qué os parece la propuesta? Si os encaja, podemos comentarlo 2 minutos sin compromiso.\n\n"
             f"{firma}"
         )
@@ -856,14 +856,14 @@ def construir_pitch_plantilla(nombre_negocio: str, demo_url: str = "", tiene_ig:
             f"¡Hola equipo de {nombre_negocio}!\n\n"
             f"Soy Daniel García. He visto vuestro trabajo en Instagram y os he preparado una web demo interactiva con contenido de vuestro propio perfil, pensada para potenciar vuestra imagen y captar clientes desde el móvil:\n\n"
             f"👉{link_texto}\n\n"
-            f"La entrego llave en mano en 48h con vuestro propio dominio, alojamiento rápido y mantenimiento mensual incluido para que no tengáis que ocuparos de nada técnico.\n\n"
+            f"La entrego llave en mano en 72 h hábiles con vuestro propio dominio, alojamiento rápido y mantenimiento mensual incluido para que no tengáis que ocuparos de nada técnico.\n\n"
             f"¿Qué os parece cómo queda? Si os gusta, lo comentamos 2 minutos sin compromiso.\n\n"
             f"{firma}"
         )
         seguimiento = (
             f"¡Hola de nuevo equipo de {nombre_negocio}!\n\n"
             f"Os escribí hace un par de días con la web demo interactiva que preparé con contenido de vuestro perfil:{link_texto}\n\n"
-            f"La activamos en 48h en formato llave en mano (alta reducida + cuota mensual todo incluido con dominio, hosting, cambios y botón directo a WhatsApp/reservas, sin permanencia).\n\n"
+            f"La activamos en 72 h hábiles en formato llave en mano (alta reducida + cuota mensual todo incluido con dominio, hosting, cambios y botón directo a WhatsApp/reservas, sin permanencia).\n\n"
             f"¿Tenéis 2 minutos esta semana para comentarlo sin compromiso?\n\n"
             f"{firma_seguimiento}"
         )
@@ -872,14 +872,14 @@ def construir_pitch_plantilla(nombre_negocio: str, demo_url: str = "", tiene_ig:
             f"¡Hola equipo de {nombre_negocio}!\n\n"
             f"Soy Daniel García. He visto vuestro trabajo y os he preparado una web demo interactiva adaptada a vuestro negocio para mostraros cómo potenciar vuestra presencia digital y captar clientes desde el móvil:\n\n"
             f"👉{link_texto}\n\n"
-            f"La entrego llave en mano en 48h con vuestro propio dominio, alojamiento rápido y mantenimiento mensual incluido para que no tengáis que ocuparos de nada técnico.\n\n"
+            f"La entrego llave en mano en 72 h hábiles con vuestro propio dominio, alojamiento rápido y mantenimiento mensual incluido para que no tengáis que ocuparos de nada técnico.\n\n"
             f"¿Qué os parece cómo queda? Si os gusta, lo comentamos 2 minutos sin compromiso.\n\n"
             f"{firma}"
         )
         seguimiento = (
             f"¡Hola de nuevo equipo de {nombre_negocio}!\n\n"
             f"Os escribí hace un par de días con la propuesta web interactiva que preparé para vosotros:{link_texto}\n\n"
-            f"La activamos en 48h en formato llave en mano (alta reducida + cuota mensual todo incluido con dominio, hosting, cambios y botón directo a WhatsApp/reservas, sin permanencia).\n\n"
+            f"La activamos en 72 h hábiles en formato llave en mano (alta reducida + cuota mensual todo incluido con dominio, hosting, cambios y botón directo a WhatsApp/reservas, sin permanencia).\n\n"
             f"¿Tenéis 2 minutos esta semana para comentarlo sin compromiso?\n\n"
             f"{firma_seguimiento}"
         )
