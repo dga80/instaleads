@@ -20,10 +20,10 @@
   <!-- Favicon -->
   <link rel="icon" type="image/jpeg" href="{{ ig.avatar_url or ig.avatar or 'https://images.unsplash.com/photo-1629909613654-28e377c37b09?w=96&q=80' }}"/>
 
-  <!-- Editorial Dual-Font Pairing: Plus Jakarta Sans (Neo-Grotesque) + Instrument Serif Italic -->
+  <!-- Editorial Dual-Font Pairing: Inter (Neo-Grotesque) + Playfair Display Italic (matching Nova Dental proportions) -->
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin=""/>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;1,400;1,500&display=swap" rel="stylesheet"/>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -44,8 +44,8 @@
             }
           },
           fontFamily: {
-            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
-            serif: ['"Instrument Serif"', 'Georgia', 'serif'],
+            sans: ['"Inter"', 'system-ui', 'sans-serif'],
+            serif: ['"Playfair Display"', 'Georgia', 'serif'],
           }
         }
       }
@@ -70,16 +70,16 @@
     body {
       background-color: #FFFFFF;
       color: var(--nova-ink);
-      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      font-family: 'Inter', system-ui, sans-serif;
       -webkit-font-smoothing: antialiased;
       overscroll-behavior-y: none;
     }
 
     .font-editorial-italic {
-      font-family: 'Instrument Serif', Georgia, serif;
+      font-family: 'Playfair Display', Georgia, serif;
       font-style: italic;
       font-weight: 400;
-      letter-spacing: -0.015em;
+      letter-spacing: -0.01em;
     }
 
     /* Sticky Header transition */
@@ -357,10 +357,10 @@
         </div>
         {% endif %}
 
-        <h1 class="text-4xl sm:text-6xl lg:text-[5.25rem] font-normal tracking-[-0.03em] leading-[1.03] text-white">
-          {{ web.titular_normal or 'Tu sonrisa, nuestro compromiso' }}
-          <span class="block sm:inline font-editorial-italic text-[1.12em] font-normal text-white/95">
-            {{ web.titular_cursiva or 'con la excelencia' }}
+        <h1 class="text-4xl sm:text-6xl lg:text-[4.85rem] font-medium tracking-[-0.02em] leading-[1.12] text-white">
+          {{ (web.titular_normal or 'Tu sonrisa, nuestro compromiso')|trim }}
+          <span class="block sm:inline font-editorial-italic text-[1.03em] font-normal text-white/95">
+            {{ (web.titular_cursiva or 'con la excelencia')|trim }}
           </span>
         </h1>
       </div>
@@ -396,8 +396,11 @@
           </span>
         </div>
         <div class="lg:col-span-9">
-          <h2 class="text-3xl sm:text-4xl lg:text-[3.35rem] font-normal tracking-[-0.025em] leading-[1.12] text-nova-ink">
-            {{ web.about_titular_antes or ('En ' ~ clinic_name ~ ', nos dedicamos a ofrecer ') }}<span class="font-editorial-italic text-[1.12em]">{{ web.about_titular_cursiva or 'odontología de excelencia en un entorno cálido' }}</span>{{ web.about_titular_despues or (' en ' ~ clinic_city ~ '. Nuestro equipo combina experiencia clínica y tecnología digital.') }}
+          {% set ab_a = (web.about_titular_antes or ('En ' ~ clinic_name ~ ', nos dedicamos a ofrecer'))|trim %}
+          {% set ab_b = (web.about_titular_cursiva or 'odontología de excelencia en un entorno cálido')|trim %}
+          {% set ab_c = (web.about_titular_despues or ('en ' ~ clinic_city ~ '. Nuestro equipo combina experiencia clínica y tecnología digital.'))|trim %}
+          <h2 class="text-3xl sm:text-4xl lg:text-[3.1rem] font-normal tracking-[-0.018em] leading-[1.24] text-nova-ink">
+            {{ ab_a }} <span class="font-editorial-italic text-[1.03em]">{{ ab_b }}</span>{% if ab_c and ab_c[0] in '.,;:!?' %}{{ ab_c }}{% elif ab_c %} {{ ab_c }}{% endif %}
           </h2>
         </div>
       </div>
@@ -457,9 +460,9 @@
           </span>
         </div>
         <div class="lg:col-span-6">
-          <h2 class="text-3xl sm:text-5xl lg:text-[3.6rem] font-normal tracking-[-0.03em] leading-[1.06] text-nova-ink">
+          <h2 class="text-3xl sm:text-5xl lg:text-[3.35rem] font-medium tracking-[-0.02em] leading-[1.18] text-nova-ink">
             {{ t.get('srv_h2_a', 'Transformando sonrisas con') }}
-            <span class="font-editorial-italic text-[1.12em]">{{ t.get('srv_h2_b', 'tratamientos modernos') }}</span>
+            <span class="font-editorial-italic text-[1.04em]">{{ t.get('srv_h2_b', 'tratamientos modernos') }}</span>
           </h2>
         </div>
         <div class="lg:col-span-3">
@@ -514,11 +517,11 @@
             <!-- Bottom Row: Index + Mixed Title + Hover Description -->
             <div class="service-card__content pt-8">
               <span class="block text-xs font-medium opacity-55 mb-2">{{ num_str }}</span>
-              <h3 class="text-xl sm:text-2xl font-normal tracking-[-0.02em] leading-tight">
+              <h3 class="text-xl sm:text-2xl font-normal tracking-[-0.015em] leading-snug">
                 {% if s_ital %}
-                  {{ s_norm }} <span class="font-editorial-italic text-[1.15em]">{{ s_ital }}</span>
+                  {{ s_norm|trim }} <span class="font-editorial-italic text-[1.05em]">{{ s_ital|trim }}</span>
                 {% else %}
-                  {{ s_name }}
+                  {{ s_name|trim }}
                 {% endif %}
               </h3>
               <p class="service-card__desc text-xs sm:text-[13px] leading-relaxed font-light">
@@ -543,8 +546,8 @@
           </span>
         </div>
         <div class="lg:col-span-9 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-          <h2 class="text-3xl sm:text-5xl lg:text-[3.6rem] font-normal tracking-[-0.03em] leading-[1.06] text-nova-ink max-w-2xl">
-            <span class="font-editorial-italic text-[1.12em]">{{ t.get('why_h2_a', 'Soluciones expertas') }}</span> {{ t.get('why_h2_b', 'con un toque de innovación') }}
+          <h2 class="text-3xl sm:text-5xl lg:text-[3.35rem] font-medium tracking-[-0.02em] leading-[1.18] text-nova-ink max-w-2xl">
+            <span class="font-editorial-italic text-[1.04em]">{{ t.get('why_h2_a', 'Soluciones expertas') }}</span> {{ t.get('why_h2_b', 'con un toque de innovación') }}
           </h2>
           <p class="text-sm text-nova-ink/75 leading-relaxed max-w-xs">
             {{ t.get('why_sub', 'Combinamos criterio médico, tecnología digital y trato humano para que cuidar tu sonrisa sea sencillo.') }}
@@ -611,8 +614,8 @@
           </span>
         </div>
         <div class="lg:col-span-9 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-          <h2 class="text-3xl sm:text-5xl lg:text-[3.6rem] font-normal tracking-[-0.03em] leading-[1.06] text-nova-ink max-w-2xl">
-            {{ t.get('tst_h2_a', 'Detrás de cada sonrisa hay una') }} <span class="font-editorial-italic text-[1.12em]">{{ t.get('tst_h2_b', 'historia') }}</span>
+          <h2 class="text-3xl sm:text-5xl lg:text-[3.35rem] font-medium tracking-[-0.02em] leading-[1.18] text-nova-ink max-w-2xl">
+            {{ t.get('tst_h2_a', 'Detrás de cada sonrisa hay una') }} <span class="font-editorial-italic text-[1.04em]">{{ t.get('tst_h2_b', 'historia') }}</span>
           </h2>
           <p class="text-sm text-nova-ink/75 leading-relaxed max-w-xs">
             {{ t.get('tst_sub_prefix', 'Opiniones de pacientes que han confiado su salud bucodental a') }} {{ clinic_name }}.
@@ -699,9 +702,9 @@
           </span>
         </div>
         <div class="lg:col-span-9">
-          <h2 class="text-3xl sm:text-4xl lg:text-[3.35rem] font-normal tracking-[-0.025em] leading-[1.12] text-nova-ink">
+          <h2 class="text-3xl sm:text-4xl lg:text-[3.1rem] font-normal tracking-[-0.018em] leading-[1.24] text-nova-ink">
             {{ t.get('team_h2_a', 'Nuestro equipo de especialistas está comprometido con ofrecerte una') }}
-            <span class="font-editorial-italic text-[1.12em]">{{ t.get('team_h2_b', 'atención dental personalizada') }}</span>
+            <span class="font-editorial-italic text-[1.03em]">{{ t.get('team_h2_b', 'atención dental personalizada') }}</span>
             {{ t.get('team_h2_c', 'y de máxima calidad.') }}
           </h2>
         </div>
@@ -723,8 +726,8 @@
           <!-- Left: Name (with optional title + space), Role & Real Specializations -->
           <div class="lg:col-span-4 flex flex-col justify-between gap-8 order-2 lg:order-1">
             <div>
-              <h3 class="text-3xl sm:text-4xl font-normal tracking-[-0.025em] text-nova-ink">
-                {% if d_title %}<span class="font-editorial-italic text-[1.15em]">{{ d_title }}</span> {% endif %}{{ d_name }}
+              <h3 class="text-3xl sm:text-4xl font-normal tracking-[-0.015em] leading-[1.2] text-nova-ink">
+                {% if d_title %}<span class="font-editorial-italic text-[1.05em]">{{ d_title }}</span> {% endif %}{{ d_name }}
               </h3>
               {% if doc.cargo %}
               <p class="text-sm text-nova-muted mt-2">{{ doc.cargo }}</p>
@@ -804,8 +807,8 @@
           </span>
         </div>
         <div class="lg:col-span-9">
-          <h2 class="text-2xl sm:text-4xl font-normal tracking-[-0.025em] leading-[1.1] text-nova-ink">
-            {{ t.get('gal_h2_a', 'Espacios reales pensados para tu') }} <span class="font-editorial-italic text-[1.12em]">{{ t.get('gal_h2_b', 'tranquilidad') }}</span>
+          <h2 class="text-2xl sm:text-4xl font-normal tracking-[-0.018em] leading-[1.22] text-nova-ink">
+            {{ t.get('gal_h2_a', 'Espacios reales pensados para tu') }} <span class="font-editorial-italic text-[1.04em]">{{ t.get('gal_h2_b', 'tranquilidad') }}</span>
           </h2>
         </div>
       </div>
@@ -832,10 +835,10 @@
 
     <div class="relative z-10 max-w-[1440px] w-full mx-auto px-5 sm:px-8 lg:px-12 py-16 sm:py-24">
       <div class="max-w-3xl space-y-6 reveal-up">
-        <h2 class="text-4xl sm:text-6xl lg:text-[4.8rem] font-normal tracking-[-0.03em] leading-[1.04]">
+        <h2 class="text-4xl sm:text-6xl lg:text-[4.4rem] font-medium tracking-[-0.02em] leading-[1.14]">
           {{ web.cta_titular or 'Vive la odontología,' }}
           {% if not web.cta_titular %}
-          <span class="font-editorial-italic text-[1.1em]">redefinida.</span>
+          <span class="font-editorial-italic text-[1.03em]">redefinida.</span>
           {% endif %}
         </h2>
         <p class="text-sm sm:text-base text-white/85 font-light max-w-md leading-relaxed">

@@ -149,9 +149,9 @@ DESIGN_ARCHETYPES = {
     "clinical_trust": {
         "template_file": "stitch_clinical_trust.html",
         "layout_type": "clinical_trust",
-        "headline_font": "'Plus Jakarta Sans', sans-serif",
-        "body_font": "'Plus Jakarta Sans', sans-serif",
-        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap",
+        "headline_font": "'Inter', sans-serif",
+        "body_font": "'Inter', sans-serif",
+        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;1,400;1,500&display=swap",
         "color_seed": "#3b3d42",
         "primary": "#1d1e20",
         "primary_container": "#c6cacf",
