@@ -170,22 +170,21 @@
       margin-top: 0.65rem;
     }
 
-    /* iOS Dock Team Selector */
+    /* Editorial Team Avatar Bar (crisp, zero blur, +10% hover) */
     .team-dock-item {
       position: relative;
-      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease;
-      transform-origin: center bottom;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease, filter 0.25s ease;
       flex-shrink: 0;
     }
     .team-dock-item:hover {
-      transform: scale(1.18) translateY(-5px) !important;
-      filter: blur(0px) !important;
+      transform: scale(1.10) !important;
       opacity: 1 !important;
+      filter: grayscale(0%) !important;
       z-index: 10 !important;
     }
     .team-dock-tip {
       position: absolute;
-      bottom: calc(100% + 10px);
+      bottom: calc(100% + 9px);
       left: 50%;
       transform: translateX(-50%) translateY(4px);
       opacity: 0;
@@ -559,44 +558,6 @@
             </div>
           </article>
         {% endfor %}
-
-        <!-- iOS Dock Selector (shows all specialists with soft edge blur & hover magnification) -->
-        {% if equipo_list|length > 1 %}
-        <div class="mt-10 sm:mt-14 flex flex-col items-center gap-3">
-          <div id="team-dock" class="inline-flex items-center gap-2 sm:gap-2.5 px-3.5 py-2.5 rounded-full bg-neutral-100/90 backdrop-blur-md border border-black/[0.06] shadow-sm max-w-full overflow-x-auto" role="tablist" aria-label="{{ t.get('sec_team', 'Equipo') }}">
-            {% for doc in equipo_list %}
-              {% set d_idx = loop.index0 %}
-              {% set d_title = (doc.titulo or doc.prefijo or '')|trim %}
-              {% set d_name = (doc.nombre or 'Especialista')|trim %}
-              {% set d_full = (d_title ~ ' ' ~ d_name) if d_title else d_name %}
-              {% set d_parts = d_name.split(' ') %}
-              {% set d_init = (d_parts[0][:1] ~ (d_parts[1][:1] if d_parts|length > 1 else d_parts[0][1:2]))|upper %}
-              <button
-                type="button"
-                role="tab"
-                aria-selected="{{ 'true' if d_idx == 0 else 'false' }}"
-                aria-label="{{ d_full }}"
-                data-dock-idx="{{ d_idx }}"
-                onclick="goToTeamSlide({{ d_idx }})"
-                class="team-dock-item w-11 h-11 sm:w-12 sm:h-12 rounded-full cursor-pointer focus:outline-none"
-              >
-                <span class="team-dock-tip px-2.5 py-1 rounded-full bg-nova-ink text-white text-[11px] font-medium shadow-md">
-                  {{ d_full }}
-                </span>
-                <span class="w-full h-full rounded-full overflow-hidden block bg-neutral-200 border border-black/10">
-                  {% if doc.imagen %}
-                  <img src="{{ doc.imagen }}" alt="{{ d_full }}" loading="lazy" decoding="async" class="w-full h-full object-cover object-top"/>
-                  {% else %}
-                  <span class="w-full h-full flex items-center justify-center bg-gradient-to-br from-neutral-200 to-neutral-300 text-nova-ink font-editorial-italic text-base">
-                    {{ d_init }}
-                  </span>
-                  {% endif %}
-                </span>
-              </button>
-            {% endfor %}
-          </div>
-        </div>
-        {% endif %}
       </div>
     </div>
   </section>
@@ -665,44 +626,6 @@
           </div>
         </div>
         {% endfor %}
-
-        <!-- iOS Dock Selector (shows all specialists with soft edge blur & hover magnification) -->
-        {% if equipo_list|length > 1 %}
-        <div class="mt-10 sm:mt-14 flex flex-col items-center gap-3">
-          <div id="team-dock" class="inline-flex items-center gap-2 sm:gap-2.5 px-3.5 py-2.5 rounded-full bg-neutral-100/90 backdrop-blur-md border border-black/[0.06] shadow-sm max-w-full overflow-x-auto" role="tablist" aria-label="{{ t.get('sec_team', 'Equipo') }}">
-            {% for doc in equipo_list %}
-              {% set d_idx = loop.index0 %}
-              {% set d_title = (doc.titulo or doc.prefijo or '')|trim %}
-              {% set d_name = (doc.nombre or 'Especialista')|trim %}
-              {% set d_full = (d_title ~ ' ' ~ d_name) if d_title else d_name %}
-              {% set d_parts = d_name.split(' ') %}
-              {% set d_init = (d_parts[0][:1] ~ (d_parts[1][:1] if d_parts|length > 1 else d_parts[0][1:2]))|upper %}
-              <button
-                type="button"
-                role="tab"
-                aria-selected="{{ 'true' if d_idx == 0 else 'false' }}"
-                aria-label="{{ d_full }}"
-                data-dock-idx="{{ d_idx }}"
-                onclick="goToTeamSlide({{ d_idx }})"
-                class="team-dock-item w-11 h-11 sm:w-12 sm:h-12 rounded-full cursor-pointer focus:outline-none"
-              >
-                <span class="team-dock-tip px-2.5 py-1 rounded-full bg-nova-ink text-white text-[11px] font-medium shadow-md">
-                  {{ d_full }}
-                </span>
-                <span class="w-full h-full rounded-full overflow-hidden block bg-neutral-200 border border-black/10">
-                  {% if doc.imagen %}
-                  <img src="{{ doc.imagen }}" alt="{{ d_full }}" loading="lazy" decoding="async" class="w-full h-full object-cover object-top"/>
-                  {% else %}
-                  <span class="w-full h-full flex items-center justify-center bg-gradient-to-br from-neutral-200 to-neutral-300 text-nova-ink font-editorial-italic text-base">
-                    {{ d_init }}
-                  </span>
-                  {% endif %}
-                </span>
-              </button>
-            {% endfor %}
-          </div>
-        </div>
-        {% endif %}
       </div>
     </div>
   </section>
@@ -897,10 +820,10 @@
         </div>
         {% endfor %}
 
-        <!-- iOS Dock Selector (shows all specialists with soft edge blur & hover magnification) -->
+        <!-- Editorial Team Avatar Strip (crisp, close, +10% hover) -->
         {% if equipo_list|length > 1 %}
-        <div class="mt-10 sm:mt-14 flex flex-col items-center gap-3">
-          <div id="team-dock" class="inline-flex items-center gap-2 sm:gap-2.5 px-3.5 py-2.5 rounded-full bg-neutral-100/90 backdrop-blur-md border border-black/[0.06] shadow-sm max-w-full overflow-x-auto" role="tablist" aria-label="{{ t.get('sec_team', 'Equipo') }}">
+        <div class="mt-6 sm:mt-8 flex justify-center">
+          <div id="team-dock" class="inline-flex items-center gap-2 sm:gap-2.5 px-3 py-2 rounded-full bg-white border border-black/[0.08] shadow-sm max-w-full overflow-x-auto" role="tablist" aria-label="{{ t.get('sec_team', 'Equipo') }}">
             {% for doc in equipo_list %}
               {% set d_idx = loop.index0 %}
               {% set d_title = (doc.titulo or doc.prefijo or '')|trim %}
@@ -920,11 +843,11 @@
                 <span class="team-dock-tip px-2.5 py-1 rounded-full bg-nova-ink text-white text-[11px] font-medium shadow-md">
                   {{ d_full }}
                 </span>
-                <span class="w-full h-full rounded-full overflow-hidden block bg-neutral-200 border border-black/10">
+                <span class="w-full h-full rounded-full overflow-hidden block bg-neutral-100 border border-black/10">
                   {% if doc.imagen %}
                   <img src="{{ doc.imagen }}" alt="{{ d_full }}" loading="lazy" decoding="async" class="w-full h-full object-cover object-top"/>
                   {% else %}
-                  <span class="w-full h-full flex items-center justify-center bg-gradient-to-br from-neutral-200 to-neutral-300 text-nova-ink font-editorial-italic text-base">
+                  <span class="w-full h-full flex items-center justify-center bg-gradient-to-br from-neutral-100 to-neutral-200 text-nova-ink font-editorial-italic text-base">
                     {{ d_init }}
                   </span>
                   {% endif %}
@@ -964,44 +887,6 @@
           <img src="{{ g_src }}" alt="{{ g_cap }}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"/>
         </figure>
         {% endfor %}
-
-        <!-- iOS Dock Selector (shows all specialists with soft edge blur & hover magnification) -->
-        {% if equipo_list|length > 1 %}
-        <div class="mt-10 sm:mt-14 flex flex-col items-center gap-3">
-          <div id="team-dock" class="inline-flex items-center gap-2 sm:gap-2.5 px-3.5 py-2.5 rounded-full bg-neutral-100/90 backdrop-blur-md border border-black/[0.06] shadow-sm max-w-full overflow-x-auto" role="tablist" aria-label="{{ t.get('sec_team', 'Equipo') }}">
-            {% for doc in equipo_list %}
-              {% set d_idx = loop.index0 %}
-              {% set d_title = (doc.titulo or doc.prefijo or '')|trim %}
-              {% set d_name = (doc.nombre or 'Especialista')|trim %}
-              {% set d_full = (d_title ~ ' ' ~ d_name) if d_title else d_name %}
-              {% set d_parts = d_name.split(' ') %}
-              {% set d_init = (d_parts[0][:1] ~ (d_parts[1][:1] if d_parts|length > 1 else d_parts[0][1:2]))|upper %}
-              <button
-                type="button"
-                role="tab"
-                aria-selected="{{ 'true' if d_idx == 0 else 'false' }}"
-                aria-label="{{ d_full }}"
-                data-dock-idx="{{ d_idx }}"
-                onclick="goToTeamSlide({{ d_idx }})"
-                class="team-dock-item w-11 h-11 sm:w-12 sm:h-12 rounded-full cursor-pointer focus:outline-none"
-              >
-                <span class="team-dock-tip px-2.5 py-1 rounded-full bg-nova-ink text-white text-[11px] font-medium shadow-md">
-                  {{ d_full }}
-                </span>
-                <span class="w-full h-full rounded-full overflow-hidden block bg-neutral-200 border border-black/10">
-                  {% if doc.imagen %}
-                  <img src="{{ doc.imagen }}" alt="{{ d_full }}" loading="lazy" decoding="async" class="w-full h-full object-cover object-top"/>
-                  {% else %}
-                  <span class="w-full h-full flex items-center justify-center bg-gradient-to-br from-neutral-200 to-neutral-300 text-nova-ink font-editorial-italic text-base">
-                    {{ d_init }}
-                  </span>
-                  {% endif %}
-                </span>
-              </button>
-            {% endfor %}
-          </div>
-        </div>
-        {% endif %}
       </div>
     </div>
   </section>
@@ -1315,37 +1200,25 @@
   }
   document.querySelectorAll('.mobile-nav-link').forEach(a => a.addEventListener('click', closeMobileMenu));
 
-  // Team Carousel + iOS Dock Sync
+  // Team Carousel + Editorial Avatar Strip Sync
   let currentTeamSlide = 0;
   const teamSlides = Array.from(document.querySelectorAll('.team-slide'));
   const teamDockItems = Array.from(document.querySelectorAll('.team-dock-item'));
 
   function updateTeamDock() {
     teamDockItems.forEach((btn, idx) => {
-      const dist = Math.abs(idx - currentTeamSlide);
-      btn.setAttribute('aria-selected', dist === 0 ? 'true' : 'false');
-      if (dist === 0) {
-        btn.style.transform = 'scale(1.16) translateY(-3px)';
-        btn.style.filter = 'blur(0px)';
+      const isActive = idx === currentTeamSlide;
+      btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      if (isActive) {
+        btn.style.transform = 'scale(1.06)';
         btn.style.opacity = '1';
+        btn.style.filter = 'grayscale(0%)';
         btn.style.zIndex = '5';
         btn.classList.add('ring-2', 'ring-nova-ink', 'ring-offset-2');
-      } else if (dist === 1) {
-        btn.style.transform = 'scale(0.94)';
-        btn.style.filter = 'blur(1px)';
-        btn.style.opacity = '0.68';
-        btn.style.zIndex = '3';
-        btn.classList.remove('ring-2', 'ring-nova-ink', 'ring-offset-2');
-      } else if (dist === 2) {
-        btn.style.transform = 'scale(0.84)';
-        btn.style.filter = 'blur(1.8px)';
-        btn.style.opacity = '0.42';
-        btn.style.zIndex = '2';
-        btn.classList.remove('ring-2', 'ring-nova-ink', 'ring-offset-2');
       } else {
-        btn.style.transform = 'scale(0.76)';
-        btn.style.filter = 'blur(2.4px)';
-        btn.style.opacity = '0.28';
+        btn.style.transform = 'scale(1)';
+        btn.style.opacity = '0.72';
+        btn.style.filter = 'grayscale(30%)';
         btn.style.zIndex = '1';
         btn.classList.remove('ring-2', 'ring-nova-ink', 'ring-offset-2');
       }
