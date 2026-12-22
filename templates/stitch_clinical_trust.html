@@ -722,7 +722,7 @@
   <section id="equipo" class="bg-white py-20 sm:py-28 lg:py-36">
     <div class="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
       <!-- Header -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start mb-14 sm:mb-20 reveal-up">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start mb-8 sm:mb-10 reveal-up">
         <div class="lg:col-span-3 pt-2">
           <span class="inline-flex items-center gap-2 text-xs sm:text-sm text-nova-muted font-medium tracking-wide">
             <span class="w-1.5 h-1.5 rounded-full bg-nova-ink"></span>
@@ -740,6 +740,43 @@
 
       <!-- 3-Column Specialist Carousel -->
       <div id="team-carousel" class="relative">
+        <!-- Editorial Team Avatar Strip (right below section title, above large portrait) -->
+        {% if equipo_list|length > 1 %}
+        <div class="mb-8 sm:mb-12 flex justify-center">
+          <div id="team-dock" class="inline-flex items-center gap-2 sm:gap-2.5 px-3 py-2 rounded-full bg-white border border-black/[0.08] shadow-sm max-w-full overflow-x-auto" role="tablist" aria-label="{{ t.get('sec_team', 'Equipo') }}">
+            {% for doc in equipo_list %}
+              {% set d_idx = loop.index0 %}
+              {% set d_title = (doc.titulo or doc.prefijo or '')|trim %}
+              {% set d_name = (doc.nombre or 'Especialista')|trim %}
+              {% set d_full = (d_title ~ ' ' ~ d_name) if d_title else d_name %}
+              {% set d_parts = d_name.split(' ') %}
+              {% set d_init = (d_parts[0][:1] ~ (d_parts[1][:1] if d_parts|length > 1 else d_parts[0][1:2]))|upper %}
+              <button
+                type="button"
+                role="tab"
+                aria-selected="{{ 'true' if d_idx == 0 else 'false' }}"
+                aria-label="{{ d_full }}"
+                data-dock-idx="{{ d_idx }}"
+                onclick="goToTeamSlide({{ d_idx }})"
+                class="team-dock-item w-11 h-11 sm:w-12 sm:h-12 rounded-full cursor-pointer focus:outline-none"
+              >
+                <span class="team-dock-tip px-2.5 py-1 rounded-full bg-nova-ink text-white text-[11px] font-medium shadow-md">
+                  {{ d_full }}
+                </span>
+                <span class="w-full h-full rounded-full overflow-hidden block bg-neutral-100 border border-black/10">
+                  {% if doc.imagen %}
+                  <img src="{{ doc.imagen }}" alt="{{ d_full }}" loading="lazy" decoding="async" class="w-full h-full object-cover object-top"/>
+                  {% else %}
+                  <span class="w-full h-full flex items-center justify-center bg-gradient-to-br from-neutral-100 to-neutral-200 text-nova-ink font-editorial-italic text-base">
+                    {{ d_init }}
+                  </span>
+                  {% endif %}
+                </span>
+              </button>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
         {% for doc in equipo_list %}
         {% set d_idx = loop.index0 %}
         {% set d_total = equipo_list|length %}
@@ -819,44 +856,6 @@
           </div>
         </div>
         {% endfor %}
-
-        <!-- Editorial Team Avatar Strip (crisp, close, +10% hover) -->
-        {% if equipo_list|length > 1 %}
-        <div class="mt-6 sm:mt-8 flex justify-center">
-          <div id="team-dock" class="inline-flex items-center gap-2 sm:gap-2.5 px-3 py-2 rounded-full bg-white border border-black/[0.08] shadow-sm max-w-full overflow-x-auto" role="tablist" aria-label="{{ t.get('sec_team', 'Equipo') }}">
-            {% for doc in equipo_list %}
-              {% set d_idx = loop.index0 %}
-              {% set d_title = (doc.titulo or doc.prefijo or '')|trim %}
-              {% set d_name = (doc.nombre or 'Especialista')|trim %}
-              {% set d_full = (d_title ~ ' ' ~ d_name) if d_title else d_name %}
-              {% set d_parts = d_name.split(' ') %}
-              {% set d_init = (d_parts[0][:1] ~ (d_parts[1][:1] if d_parts|length > 1 else d_parts[0][1:2]))|upper %}
-              <button
-                type="button"
-                role="tab"
-                aria-selected="{{ 'true' if d_idx == 0 else 'false' }}"
-                aria-label="{{ d_full }}"
-                data-dock-idx="{{ d_idx }}"
-                onclick="goToTeamSlide({{ d_idx }})"
-                class="team-dock-item w-11 h-11 sm:w-12 sm:h-12 rounded-full cursor-pointer focus:outline-none"
-              >
-                <span class="team-dock-tip px-2.5 py-1 rounded-full bg-nova-ink text-white text-[11px] font-medium shadow-md">
-                  {{ d_full }}
-                </span>
-                <span class="w-full h-full rounded-full overflow-hidden block bg-neutral-100 border border-black/10">
-                  {% if doc.imagen %}
-                  <img src="{{ doc.imagen }}" alt="{{ d_full }}" loading="lazy" decoding="async" class="w-full h-full object-cover object-top"/>
-                  {% else %}
-                  <span class="w-full h-full flex items-center justify-center bg-gradient-to-br from-neutral-100 to-neutral-200 text-nova-ink font-editorial-italic text-base">
-                    {{ d_init }}
-                  </span>
-                  {% endif %}
-                </span>
-              </button>
-            {% endfor %}
-          </div>
-        </div>
-        {% endif %}
       </div>
     </div>
   </section>
