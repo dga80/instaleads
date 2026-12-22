@@ -150,45 +150,45 @@ DESIGN_ARCHETYPES = {
         "template_file": "stitch_clinical_trust.html",
         "layout_type": "clinical_trust",
         "headline_font": "'Plus Jakarta Sans', sans-serif",
-        "body_font": "'Inter', sans-serif",
-        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap",
-        "color_seed": "#0ea5e9",
-        "primary": "#006591",
-        "primary_container": "#0ea5e9",
+        "body_font": "'Plus Jakarta Sans', sans-serif",
+        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap",
+        "color_seed": "#3b3d42",
+        "primary": "#1d1e20",
+        "primary_container": "#c6cacf",
         "on_primary": "#ffffff",
-        "accent": "#89ceff",
+        "accent": "#3b3d42",
         # Modo Oscuro
-        "bg_surface": "#06131c",
-        "card_surface": "rgba(10, 30, 44, 0.85)",
-        "border_color": "rgba(14, 165, 233, 0.3)",
-        "text_primary": "#f0f9ff",
-        "text_secondary": "#94a3b8",
-        "header_bg": "rgba(6, 19, 28, 0.9)",
-        "drawer_bg": "rgba(6, 19, 28, 0.98)",
-        "badge_bg": "rgba(14, 165, 233, 0.18)",
-        "badge_text": "#7dd3fc",
-        # Modo Claro
-        "light_bg_surface": "#f7f9ff",
+        "bg_surface": "#1c1d1f",
+        "card_surface": "#2a2c30",
+        "border_color": "rgba(255, 255, 255, 0.14)",
+        "text_primary": "#ffffff",
+        "text_secondary": "#b6bbc2",
+        "header_bg": "rgba(28, 29, 31, 0.94)",
+        "drawer_bg": "#1c1d1f",
+        "badge_bg": "rgba(255, 255, 255, 0.12)",
+        "badge_text": "#ffffff",
+        # Modo Claro (Editorial Minimalista Nova Dental)
+        "light_bg_surface": "#ffffff",
         "light_card_surface": "#ffffff",
-        "light_border_color": "rgba(14, 165, 233, 0.2)",
-        "light_text_primary": "#001d32",
-        "light_text_secondary": "#3e4850",
-        "light_header_bg": "rgba(247, 249, 255, 0.94)",
-        "light_drawer_bg": "#ffffff",
-        "light_badge_bg": "rgba(14, 165, 233, 0.15)",
-        "light_badge_text": "#006591",
-        "light_pill_bg": "rgba(14, 165, 233, 0.08)",
-        "light_pill_border": "rgba(14, 165, 233, 0.25)",
+        "light_border_color": "rgba(29, 30, 32, 0.1)",
+        "light_text_primary": "#1d1e20",
+        "light_text_secondary": "#5f646c",
+        "light_header_bg": "rgba(28, 29, 31, 0.94)",
+        "light_drawer_bg": "#1c1d1f",
+        "light_badge_bg": "rgba(29, 30, 32, 0.08)",
+        "light_badge_text": "#1d1e20",
+        "light_pill_bg": "rgba(29, 30, 32, 0.06)",
+        "light_pill_border": "rgba(29, 30, 32, 0.14)",
         # Formas
-        "roundness": "1.25rem",
-        "roundness_button": "0.75rem",
+        "roundness": "1rem",
+        "roundness_button": "9999px",
         "default_theme": "light",
-        "cta_gradient": "linear-gradient(135deg, #0ea5e9 0%, #006591 100%)",
-        "vibe_name": "Clinical & Trust (Clínicas Dentales, Fisioterapia & Salud)",
-        "status_badge": "🩺 1ª CITA & DIAGNÓSTICO DIGITAL DISPONIBLE",
+        "cta_gradient": "linear-gradient(135deg, #3b3d42 0%, #1d1e20 100%)",
+        "vibe_name": "Nova Dental Editorial (Clínicas Dentales, Estética Dental & Salud)",
+        "status_badge": "• PRIMERA VALORACIÓN & DIAGNÓSTICO DIGITAL 3D",
         "badges_confianza": [
             {"icono": "🔬", "titulo": "Tecnología Digital 3D", "desc": "Diagnóstico digital avanzado para máxima precisión."},
-            {"icono": "💳", "titulo": "Financiación Flexible", "desc": "Facilidades de pago a tu medida sin intereses."},
+            {"icono": "🤍", "titulo": "Confort sin Miedo", "desc": "Odontología mínimamente invasiva en un espacio cálido."},
             {"icono": "👨‍⚕️", "titulo": "Equipo Colegiado", "desc": "Trato cercano con los más altos estándares clínicos."}
         ]
     },
@@ -385,6 +385,8 @@ DESIGN_ARCHETYPES["editorial_luxury"] = DESIGN_ARCHETYPES["luxury_glow"]
 DESIGN_ARCHETYPES["technical_dark"] = DESIGN_ARCHETYPES["urban_edge"]
 DESIGN_ARCHETYPES["modern_lifestyle"] = DESIGN_ARCHETYPES["urban_edge"]
 DESIGN_ARCHETYPES["fresh_clinical"] = DESIGN_ARCHETYPES["clinical_trust"]
+DESIGN_ARCHETYPES["dental_nova"] = DESIGN_ARCHETYPES["clinical_trust"]
+DESIGN_ARCHETYPES["clinica_dental"] = DESIGN_ARCHETYPES["clinical_trust"]
 DESIGN_ARCHETYPES["bakery_atelier"] = DESIGN_ARCHETYPES["boulangerie_artisan"]
 DESIGN_ARCHETYPES["parisian_bakery"] = DESIGN_ARCHETYPES["boulangerie_artisan"]
 DESIGN_ARCHETYPES["plantilla_6"] = DESIGN_ARCHETYPES["boulangerie_artisan"]

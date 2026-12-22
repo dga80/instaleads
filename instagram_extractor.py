@@ -301,14 +301,14 @@ def generar_datos_instagram_mock(nombre_negocio: str, categoria: str, ciudad: st
     elif any(k in clean_cat for k in ["dental", "dentist", "odontol", "dientes", "sonrisa"]):
         avatar = "https://images.unsplash.com/photo-1629909613654-28e377c37b09?w=300&auto=format&fit=crop&q=80"
         tematicas = [
-            {"img": "https://images.unsplash.com/photo-1629909613654-28e377c37b09?w=1000&auto=format&fit=crop&q=80", "caption": "Tecnología de diagnóstico 3D y odontología mínimamente invasiva. Tu salud dental en las mejores manos."},
-            {"img": "https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?w=800&auto=format&fit=crop&q=80", "caption": "Diseño de sonrisas y blanqueamiento dental avanzado con resultados inmediatos y naturales."},
-            {"img": "https://images.unsplash.com/photo-1606811841689-23dfddce3e95?w=800&auto=format&fit=crop&q=80", "caption": "Ortodoncia invisible (alineadores transparentes) y tratamientos personalizados para adultos y niños."},
-            {"img": "https://images.unsplash.com/photo-1598256989800-fe5f95da9787?w=800&auto=format&fit=crop&q=80", "caption": "Implantología guiada por ordenador y rehabilitación oral de máxima durabilidad."},
-            {"img": "https://images.unsplash.com/photo-1579684385127-1ef15d508118?w=800&auto=format&fit=crop&q=80", "caption": "Instalaciones de máxima higiene y confort para que tu visita sea relajante y segura."},
-            {"img": "https://images.unsplash.com/photo-1516549655169-df83a0774514?w=800&auto=format&fit=crop&q=80", "caption": "Equipo médico cercano y profesional. Pide tu primera revisión y diagnóstico sin compromiso."}
+            {"img": "https://images.unsplash.com/photo-1520813792240-56fc4a3765a7?w=1400&auto=format&fit=crop&q=85", "caption": "Diseño de sonrisa natural y estética dental avanzada. Cuidamos cada detalle con trato cercano."},
+            {"img": "https://images.unsplash.com/photo-1606811841689-23dfddce3e95?w=1000&auto=format&fit=crop&q=85", "caption": "Diagnóstico digital 3D y planificación personalizada para tratamientos precisos y sin molestias."},
+            {"img": "https://images.unsplash.com/photo-1629909613654-28e377c37b09?w=1000&auto=format&fit=crop&q=85", "caption": "Instalaciones luminosas y minimalistas diseñadas para tu máximo confort y tranquilidad."},
+            {"img": "https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?w=1000&auto=format&fit=crop&q=85", "caption": "Implantología guiada por ordenador y radiología digital de alta precisión."},
+            {"img": "https://images.unsplash.com/photo-1609840114035-3c981b782dfe?w=1000&auto=format&fit=crop&q=85", "caption": "Ortodoncia invisible con alineadores transparentes a medida para adultos y jóvenes."},
+            {"img": "https://images.unsplash.com/photo-1598256989800-fe5f95da9787?w=1000&auto=format&fit=crop&q=85", "caption": "Equipamiento clínico de última generación y protocolos estrictos de esterilización."}
         ]
-        bio = f"Clínica odontológica de referencia en {ciudad}. Implantes, estética dental, ortodoncia invisible y prevención. Cuidamos de tu sonrisa y salud con la última tecnología."
+        bio = f"Clínica odontológica de referencia en {ciudad}. Estética dental, implantes, ortodoncia invisible y prevención con tecnología 3D y trato cercano."
     elif any(k in clean_cat for k in ["clinic", "salud", "fisioterap", "osteopat", "podol", "medico", "psicol"]):
         avatar = "https://images.unsplash.com/photo-1579684385127-1ef15d508118?w=300&auto=format&fit=crop&q=80"
         tematicas = [

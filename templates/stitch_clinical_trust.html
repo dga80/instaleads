@@ -3,85 +3,221 @@
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
-  <title>{{ negocio.nombre }} | {{ negocio.categoria_clean or 'Clínica & Salud' }} en {{ negocio.ciudad }}</title>
-  <meta name="description" content="{{ web.subtitulo or (negocio.nombre ~ ' en ' ~ negocio.ciudad ~ '. Cita previa, cuadro médico y atención personalizada.') }}"/>
-  
+  {% set clinic_name = negocio.nombre or 'Clínica Dental' %}
+  {% set clinic_city = negocio.ciudad or 'España' %}
+  {% set clinic_cat = negocio.categoria_clean or 'Clínica Dental' %}
+  <title>{{ clinic_name }} | {{ clinic_cat }} en {{ clinic_city }}</title>
+  <meta name="description" content="{{ web.subtitulo or (clinic_name ~ ' en ' ~ clinic_city ~ '. Odontología estética, implantes, ortodoncia invisible y diagnóstico digital 3D.') }}"/>
+
   <meta name="robots" content="noindex, nofollow"/>
   <meta property="og:type" content="website"/>
-  <meta property="og:title" content="{{ negocio.nombre }} | {{ negocio.categoria_clean or 'Clínica & Salud' }} en {{ negocio.ciudad }}"/>
-  <meta property="og:description" content="{{ web.subtitulo or (negocio.nombre ~ ' en ' ~ negocio.ciudad ~ '. Cita previa, cuadro médico y atención personalizada.') }}"/>
+  <meta property="og:title" content="{{ clinic_name }} | {{ clinic_cat }} en {{ clinic_city }}"/>
+  <meta property="og:description" content="{{ web.subtitulo or (clinic_name ~ ' en ' ~ clinic_city ~ '. Odontología estética, implantes y ortodoncia invisible.') }}"/>
   {% if negocio.demo_public_url %}<meta property="og:url" content="{{ negocio.demo_public_url }}"/>{% endif %}
   {% if negocio.og_image_url %}<meta property="og:image" content="{{ negocio.og_image_url }}"/>{% endif %}
 
   <!-- Favicon -->
   <link rel="icon" type="image/jpeg" href="{{ ig.avatar_url or ig.avatar or 'https://images.unsplash.com/photo-1629909613654-28e377c37b09?w=96&q=80' }}"/>
-  
-  <!-- Tipografías Premium Google Fonts -->
+
+  <!-- Editorial Dual-Font Pairing: Plus Jakarta Sans (Neo-Grotesque) + Instrument Serif Italic -->
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin=""/>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet"/>
-  
-  <!-- Iconos Google Material Symbols -->
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
-  
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script id="tailwind-config">
     tailwind.config = {
-      darkMode: 'class',
       theme: {
         extend: {
           colors: {
-            brand: {
-              teal: '#0D9488',
-              cyan: '#0284C7',
-              navy: '#0B132B',
-              card: '#111D3E',
-              surface: '#172554',
-              border: 'rgba(14, 165, 233, 0.18)'
+            nova: {
+              white: '#FFFFFF',
+              gray: '#C6CACF',
+              graySoft: '#D2D5DA',
+              ink: '#1D1E20',
+              muted: '#5F646C',
+              charcoal: '#1C1D1F',
+              slate: '#3B3D42',
+              slateHover: '#4A4D53',
             }
           },
           fontFamily: {
-            display: ['"Space Grotesk"', 'sans-serif'],
-            body: ['"Plus Jakarta Sans"', 'sans-serif']
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            serif: ['"Instrument Serif"', 'Georgia', 'serif'],
           }
         }
       }
     };
   </script>
-  
+
   <style>
     :root {
       --sat: env(safe-area-inset-top, 0px);
       --sab: env(safe-area-inset-bottom, 0px);
+      --nova-gray: #C6CACF;
+      --nova-ink: #1D1E20;
+      --nova-charcoal: #1C1D1F;
+      --nova-slate: #3B3D42;
     }
+
     html {
       scroll-behavior: smooth;
-      scroll-padding-top: calc(4.5rem + var(--sat, 0px));
+      scroll-padding-top: calc(5.5rem + var(--sat, 0px));
     }
+
     body {
-      background-color: #080D1A;
-      color: #F0F6FC;
-      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #FFFFFF;
+      color: var(--nova-ink);
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
       overscroll-behavior-y: none;
     }
-    ::-webkit-scrollbar {
-      width: 6px;
+
+    .font-editorial-italic {
+      font-family: 'Instrument Serif', Georgia, serif;
+      font-style: italic;
+      font-weight: 400;
+      letter-spacing: -0.015em;
     }
-    ::-webkit-scrollbar-track {
-      background: #080D1A;
+
+    /* Sticky Header transition */
+    .nova-header {
+      background-color: transparent;
+      color: #FFFFFF;
+      transition: background-color 0.35s ease, border-color 0.35s ease, backdrop-filter 0.35s ease;
     }
-    ::-webkit-scrollbar-thumb {
-      background: #1E293B;
-      border-radius: 9999px;
+    .nova-header.is-scrolled {
+      background-color: rgba(28, 29, 31, 0.94);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     }
-    .card-clinical {
-      background: rgba(17, 29, 62, 0.85);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(14, 165, 233, 0.18);
+
+    /* Subtle rolling link hover */
+    .nova-link {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      transition: opacity 0.25s ease;
     }
+    .nova-link:hover {
+      opacity: 0.72;
+    }
+
+    /* Service Card Nova Slide-Up Hover */
+    .service-card {
+      position: relative;
+      overflow: hidden;
+      background-color: #FFFFFF;
+      color: var(--nova-ink);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .service-card__bg {
+      position: absolute;
+      inset: 0;
+      background-color: var(--nova-slate);
+      transform: translateY(101%);
+      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 1;
+    }
+    .service-card:hover .service-card__bg,
+    .service-card:focus-within .service-card__bg,
+    .service-card.is-active .service-card__bg {
+      transform: translateY(0%);
+    }
+    .service-card__content {
+      position: relative;
+      z-index: 2;
+      transition: color 0.32s ease;
+    }
+    .service-card:hover .service-card__content,
+    .service-card:focus-within .service-card__content,
+    .service-card.is-active .service-card__content {
+      color: #FFFFFF;
+    }
+    .service-card__thumb {
+      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+    }
+    .service-card:hover .service-card__thumb,
+    .service-card:focus-within .service-card__thumb,
+    .service-card.is-active .service-card__thumb {
+      transform: scale(0.15);
+      opacity: 0;
+    }
+    .service-card__hover-cta {
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.32s ease 0.05s, transform 0.32s ease 0.05s;
+    }
+    .service-card:hover .service-card__hover-cta,
+    .service-card:focus-within .service-card__hover-cta,
+    .service-card.is-active .service-card__hover-cta {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .service-card__desc {
+      max-height: 0;
+      opacity: 0;
+      overflow: hidden;
+      transition: max-height 0.38s ease, opacity 0.32s ease, margin-top 0.32s ease;
+    }
+    .service-card:hover .service-card__desc,
+    .service-card:focus-within .service-card__desc,
+    .service-card.is-active .service-card__desc {
+      max-height: 7rem;
+      opacity: 0.88;
+      margin-top: 0.65rem;
+    }
+
+    /* Sticky Stacking Cards (Why Us) */
+    .why-stack-card {
+      position: sticky;
+      top: calc(5.5rem + var(--sat, 0px));
+      transform-origin: center top;
+      transition: transform 0.35s ease;
+    }
+    @media (max-width: 767px) {
+      .why-stack-card {
+        position: relative;
+        top: 0;
+      }
+    }
+
+    /* Native Dialog Booking Modal */
+    dialog.nova-modal {
+      margin: auto;
+      padding: 0;
+      border: none;
+      background: transparent;
+      max-width: min(960px, 94vw);
+      width: 100%;
+      max-height: 92dvh;
+      overflow: visible;
+    }
+    dialog.nova-modal::backdrop {
+      background: rgba(17, 18, 20, 0.72);
+      backdrop-filter: blur(8px);
+    }
+
+    /* Reveal animation respecting reduced motion */
+    @media (prefers-reduced-motion: no-preference) {
+      .reveal-up {
+        opacity: 0;
+        transform: translateY(22px);
+        transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1), transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .reveal-up.is-visible {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Clean scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #F1F2F4; }
+    ::-webkit-scrollbar-thumb { background: #9EA3AC; border-radius: 9999px; }
   </style>
-  
+
   <script>
     (function() {
       try {
@@ -95,539 +231,942 @@
     })();
   </script>
 </head>
-<body class="antialiased min-h-screen flex flex-col">
+<body class="bg-white text-nova-ink selection:bg-nova-ink selection:text-white">
 
-<!-- ==================== HEADER PRINCIPAL ==================== -->
-<header class="sticky top-0 z-50 w-full bg-[#080D1A]/90 backdrop-blur-md border-b border-sky-500/15" style="padding-top: var(--sat, env(safe-area-inset-top, 0px));">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 h-18 flex items-center justify-between gap-4">
-    
-    <!-- Identidad de Marca -->
-    <a href="#inicio" class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 group">
-      {% if ig.avatar_url or ig.avatar %}
-      <div class="w-10 h-10 rounded-xl overflow-hidden border border-sky-400/30 group-hover:border-sky-400 transition-colors shadow-md shrink-0">
-        <img src="{{ ig.avatar_url or ig.avatar }}" alt="{{ negocio.nombre }}" class="w-full h-full object-cover"/>
-      </div>
-      {% else %}
-      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-teal-600 flex items-center justify-center text-white font-display font-bold text-lg shadow-lg shrink-0">
-        {{ ((negocio.nombre or 'CL')[:2])|upper }}
-      </div>
-      {% endif %}
-      <div class="flex flex-col min-w-0">
-        <span class="font-display font-bold text-base sm:text-lg text-white tracking-tight leading-tight group-hover:text-sky-300 transition-colors truncate">
-          {{ negocio.nombre }}
-        </span>
-        <span class="text-[11px] sm:text-xs text-sky-400 font-medium flex items-center gap-1 truncate">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-          <span class="truncate">Centro Sanitario • Registro Colegiado</span>
-        </span>
-      </div>
+{% set default_hero = 'https://images.unsplash.com/photo-1520813792240-56fc4a3765a7?w=1600&auto=format&fit=crop&q=85' %}
+{% set default_about = 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=900&auto=format&fit=crop&q=85' %}
+{% set default_cta = 'https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?w=1600&auto=format&fit=crop&q=85' %}
+
+{% set hero_img = web.hero_image_url or default_hero %}
+{% set about_img = web.about_image_url or default_about %}
+{% set cta_img = web.cta_image_url or default_cta %}
+
+{% set default_servicios = [
+  {'nombre': 'Estética dental', 'nombre_normal': 'Estética', 'nombre_cursiva': 'dental', 'descripcion': 'Diseño digital de sonrisa y restauraciones mínimamente invasivas con acabados naturales.', 'imagen': 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=600&auto=format&fit=crop&q=80'},
+  {'nombre': 'Carillas dentales', 'nombre_normal': 'Carillas', 'nombre_cursiva': 'dentales', 'descripcion': 'Láminas ultrafinas de porcelana de alta estética para armonizar color, forma y brillo.', 'imagen': 'https://images.unsplash.com/photo-1606811971618-4486d14f3f99?w=600&auto=format&fit=crop&q=80'},
+  {'nombre': 'Muelas del juicio', 'nombre_normal': 'Muelas del', 'nombre_cursiva': 'juicio', 'descripcion': 'Extracción atraumática con protocolo indoloro y seguimiento postoperatorio cercano.', 'imagen': 'https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?w=600&auto=format&fit=crop&q=80'},
+  {'nombre': 'Implantología avanzada', 'nombre_normal': 'Implantología', 'nombre_cursiva': 'avanzada', 'descripcion': 'Implantes de titanio guiados por ordenador para recuperar función y estética definitivas.', 'imagen': 'https://images.unsplash.com/photo-1606811841689-23dfddce3e95?w=600&auto=format&fit=crop&q=80'},
+  {'nombre': 'Ortodoncia invisible', 'nombre_normal': 'Ortodoncia', 'nombre_cursiva': 'invisible', 'descripcion': 'Alineadores transparentes diseñados en 3D para corregir tu sonrisa con total discreción.', 'imagen': 'https://images.unsplash.com/photo-1609840114035-3c981b782dfe?w=600&auto=format&fit=crop&q=80'},
+  {'nombre': 'Higiene profesional', 'nombre_normal': 'Higiene', 'nombre_cursiva': 'profesional', 'descripcion': 'Profilaxis ultrasónica y pulido suave para encías sanas y prevención a largo plazo.', 'imagen': 'https://images.unsplash.com/photo-1629909613654-28e377c37b09?w=600&auto=format&fit=crop&q=80'},
+  {'nombre': 'Blanqueamiento dental', 'nombre_normal': 'Blanqueamiento', 'nombre_cursiva': 'dental', 'descripcion': 'Aclaramiento clínico seguro para el esmalte con luminosidad inmediata y natural.', 'imagen': 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=600&auto=format&fit=crop&q=80'},
+  {'nombre': 'Cirugía oral', 'nombre_normal': 'Cirugía', 'nombre_cursiva': 'oral', 'descripcion': 'Intervenciones periodontales y regeneración ósea con precisión microscópica.', 'imagen': 'https://images.unsplash.com/photo-1588776813677-77aaf5595b83?w=600&auto=format&fit=crop&q=80'},
+  {'nombre': 'Ortodoncia estética', 'nombre_normal': 'Ortodoncia', 'nombre_cursiva': 'estética', 'descripcion': 'Brackets de zafiro y ortodoncia interceptiva adaptada a cada etapa.', 'imagen': 'https://images.unsplash.com/photo-1598256989800-fe5f95da9787?w=600&auto=format&fit=crop&q=80'}
+] %}
+{% set servicios_list = (web.servicios if web.servicios and (web.servicios|length > 0) else default_servicios) %}
+
+{% set default_why = [
+  {'numero': '(01)', 'titulo': 'Profesionales con experiencia', 'etiqueta': '(Precisión y Confianza)', 'descripcion': 'Nuestro equipo colegiado en ' ~ clinic_city ~ ' combina formación continua, criterio clínico honesto y manos expertas en cada tratamiento.', 'imagen': 'https://images.unsplash.com/photo-1606811841689-23dfddce3e95?w=1000&auto=format&fit=crop&q=85'},
+  {'numero': '(02)', 'titulo': 'Tecnología de vanguardia', 'etiqueta': '(Diagnóstico Digital 3D)', 'descripcion': 'Escáner intraoral 3D, radiología digital de baja radiación y planificación guiada para procedimientos más precisos y cómodos.', 'imagen': 'https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?w=1000&auto=format&fit=crop&q=85'},
+  {'numero': '(03)', 'titulo': 'Cuidado enfocado en tu confort', 'etiqueta': '(Sonrisas sin Miedo)', 'descripcion': 'Protocolos de odontología mínimamente invasiva y un entorno tranquilo y luminoso diseñado para que disfrutes cada visita sin prisas.', 'imagen': 'https://images.unsplash.com/photo-1629909613654-28e377c37b09?w=1000&auto=format&fit=crop&q=85'},
+  {'numero': '(04)', 'titulo': 'Trato centrado en cada persona', 'etiqueta': '(Pensado para Ti)', 'descripcion': 'Escuchamos tus objetivos, te presentamos un plan claro con presupuesto cerrado y te acompañamos antes, durante y después.', 'imagen': 'https://images.unsplash.com/photo-1588776813677-77aaf5595b83?w=1000&auto=format&fit=crop&q=85'}
+] %}
+{% set why_list = (web.por_que_nosotros if web.por_que_nosotros and (web.por_que_nosotros|length > 0) else default_why) %}
+
+{% set default_testimonios = [
+  {'nombre': 'Lucía Gómez', 'tratamiento': 'Implantología avanzada', 'puntuacion': 5.0, 'texto': 'Desde la primera visita me sentí escuchada y tranquila. Me explicaron el estudio 3D paso a paso y el resultado es totalmente natural.', 'avatar': 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=240&auto=format&fit=crop&q=80'},
+  {'nombre': 'Carlos Martín', 'tratamiento': 'Cirugía oral', 'puntuacion': 5.0, 'texto': 'Tenía mucho respeto al dentista y la experiencia fue totalmente indolora. Un equipo humano cercano y unas instalaciones impecables.', 'avatar': 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=240&auto=format&fit=crop&q=80'},
+  {'nombre': 'Marta Domínguez', 'tratamiento': 'Muelas del juicio', 'puntuacion': 4.9, 'texto': 'Rápidos, cuidadosos y muy pendientes de mi recuperación. Sin duda mi clínica dental de confianza en ' ~ clinic_city ~ '.', 'avatar': 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=240&auto=format&fit=crop&q=80'},
+  {'nombre': 'Alejandro Ruiz', 'tratamiento': 'Carillas dentales', 'puntuacion': 5.0, 'texto': 'Buscaba un resultado armónico y natural, nada artificial. El diseño previo me dio seguridad y hoy no paro de sonreír.', 'avatar': 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=240&auto=format&fit=crop&q=80'},
+  {'nombre': 'Paula Sánchez', 'tratamiento': 'Ortodoncia invisible', 'puntuacion': 5.0, 'texto': 'Todo facilidades con las revisiones y el seguimiento digital. Se nota cuando un equipo cuida cada detalle del paciente.', 'avatar': 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=240&auto=format&fit=crop&q=80'}
+] %}
+{% set testimonios_list = (web.testimonios if web.testimonios and (web.testimonios|length > 0) else default_testimonios) %}
+{% set test_photos = web.testimonial_photos or ['https://images.unsplash.com/photo-1606811841689-23dfddce3e95?w=1000&auto=format&fit=crop&q=85', 'https://images.unsplash.com/photo-1609840114035-3c981b782dfe?w=800&auto=format&fit=crop&q=85'] %}
+
+{% set default_equipo = [
+  {'prefijo': 'Dra.', 'nombre': 'Elena Morales', 'cargo': 'Directora Médica & Estética Dental', 'especialidades': ['Estética dental', 'Carillas de porcelana', 'Diseño de sonrisa'], 'bio': 'Licenciada en Odontología con máster en Estética y Rehabilitación Oral. Lidera cada plan de tratamiento combinando precisión digital y naturalidad.', 'imagen': 'https://images.unsplash.com/photo-1594824476967-48c8b964273f?w=800&auto=format&fit=crop&q=85'},
+  {'prefijo': 'Dr.', 'nombre': 'Marcos Navarro', 'cargo': 'Implantología & Cirugía Oral', 'especialidades': ['Implantología guiada', 'Cirugía oral', 'Regeneración ósea'], 'bio': 'Más de 12 años de experiencia en cirugía mínimamente invasiva e implantes guiados por ordenador con enfoque tranquilo y transparente.', 'imagen': 'https://images.unsplash.com/photo-1560250097-0b93528c311a?w=800&auto=format&fit=crop&q=85'},
+  {'prefijo': 'Dra.', 'nombre': 'Sofía Serrano', 'cargo': 'Especialista en Ortodoncia Invisible', 'especialidades': ['Ortodoncia invisible', 'Ortodoncia estética', 'Ortopedia infantil'], 'bio': 'Certificada en alineadores transparentes y planificación 3D para adultos, jóvenes y niños.', 'imagen': 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=800&auto=format&fit=crop&q=85'},
+  {'prefijo': 'Dr.', 'nombre': 'Javier Delgado', 'cargo': 'Endodoncia & Conservadora', 'especialidades': ['Endodoncia microscópica', 'Conservadora', 'Urgencias dentales'], 'bio': 'Dedicado a preservar la estructura natural del diente mediante microscopía clínica y técnicas indoloras.', 'imagen': 'https://images.unsplash.com/photo-1588776813677-77aaf5595b83?w=800&auto=format&fit=crop&q=85'},
+  {'prefijo': 'Dra.', 'nombre': 'Carmen Vidal', 'cargo': 'Periodoncia & Prevención', 'especialidades': ['Periodoncia', 'Higiene avanzada', 'Mantenimiento bucodental'], 'bio': 'Acompaña a cada paciente en el cuidado integral de sus encías y la prevención a largo plazo con protocolos suaves.', 'imagen': 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=800&auto=format&fit=crop&q=85'}
+] %}
+{% set equipo_list = (web.equipo if web.equipo and (web.equipo|length > 0) else default_equipo) %}
+
+<!-- ==================== 1. HEADER / NAVBAR ==================== -->
+<header id="nova-header" class="nova-header fixed top-0 left-0 right-0 z-50" style="padding-top: var(--sat, env(safe-area-inset-top, 0px));">
+  <div class="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 h-20 flex items-center justify-between gap-4">
+    <a href="#inicio" class="text-sm sm:text-base font-semibold tracking-[0.14em] uppercase truncate max-w-[55vw] sm:max-w-[260px]">
+      {{ clinic_name }}
     </a>
 
-    <!-- Navegación Desktop -->
-    <nav class="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-300">
-      <a href="#especialidades" class="hover:text-white transition-colors">Especialidades</a>
-      <a href="#garantias" class="hover:text-white transition-colors">Garantías & Tecnología</a>
-      <a href="#instalaciones" class="hover:text-white transition-colors">Instalaciones</a>
-      <a href="#opiniones" class="hover:text-white transition-colors">Pacientes</a>
-      <a href="#contacto" class="hover:text-white transition-colors">Ubicación & Cita</a>
+    <nav class="hidden lg:flex items-center gap-8 text-[13px] font-medium tracking-wide text-white/90" aria-label="Navegación principal">
+      <a href="#nosotros" class="nova-link">Nosotros</a>
+      <a href="#servicios" class="nova-link">Tratamientos</a>
+      <a href="#por-que" class="nova-link">¿Por qué?</a>
+      <a href="#testimonios" class="nova-link">Testimonios</a>
+      <a href="#equipo" class="nova-link">Equipo</a>
+      <a href="#contacto" class="nova-link">Contacto</a>
     </nav>
 
-    <!-- CTAs Header -->
     <div class="flex items-center gap-3 shrink-0">
-      {% if negocio.telefono %}
-      <a href="tel:{{ negocio.telefono }}" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-sky-500/20 text-xs font-semibold text-sky-200 transition-colors">
-        <span class="material-symbols-outlined text-sm text-sky-400">call</span>
-        <span>{{ negocio.telefono }}</span>
-      </a>
-      {% endif %}
-
-      <a href="{{ negocio.whatsapp_url or '#contacto' }}" target="_blank" rel="noopener" class="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white font-semibold text-xs sm:text-sm shadow-md shadow-emerald-950/40 transition-all hover:scale-[1.02] shrink-0">
-        <svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
-        <span>Pedir Cita</span>
-      </a>
-
-      <!-- Botón Menú Móvil -->
-      <button id="mobile-menu-btn" type="button" class="lg:hidden p-2 rounded-xl bg-white/5 border border-sky-500/20 text-sky-200 hover:text-white transition-colors" aria-label="Abrir menú">
-        <span class="material-symbols-outlined text-2xl">menu</span>
+      <button type="button" onclick="openBookingModal()" class="text-xs sm:text-[13px] font-medium tracking-wide text-white hover:opacity-75 transition-opacity cursor-pointer">
+        ( Pedir Cita )
+      </button>
+      <button id="mobile-menu-btn" type="button" class="lg:hidden w-9 h-9 rounded-full border border-white/25 flex items-center justify-center text-white hover:bg-white/10 transition-colors" aria-label="Abrir menú">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 7h16M4 17h16"/></svg>
       </button>
     </div>
-
   </div>
 </header>
 
-<!-- Menú Desplegable Móvil -->
-<div id="mobile-menu" class="hidden lg:hidden fixed inset-0 z-40 bg-[#080D1A]/95 backdrop-blur-xl flex flex-col p-6 space-y-6 pt-36 border-b border-sky-500/20">
-  <button id="close-menu-btn" class="absolute top-28 right-6 p-2 rounded-xl bg-white/5 text-slate-300 hover:text-white" aria-label="Cerrar menú">
-    <span class="material-symbols-outlined text-2xl">close</span>
+<!-- Mobile Drawer -->
+<div id="mobile-menu" class="hidden fixed inset-0 z-[60] bg-nova-charcoal/98 backdrop-blur-xl text-white flex flex-col justify-between p-8" style="padding-top: calc(5.5rem + var(--sat, 0px)); padding-bottom: calc(2rem + var(--sab, 0px));">
+  <button id="close-menu-btn" type="button" class="absolute top-6 right-6 w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-white/80 hover:text-white" style="top: calc(1.25rem + var(--sat, 0px));" aria-label="Cerrar menú">
+    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
   </button>
-  <nav class="flex flex-col gap-4 text-lg font-semibold text-slate-200">
-    <a href="#especialidades" class="mobile-nav-link py-2 border-b border-white/5 hover:text-sky-400">Especialidades</a>
-    <a href="#garantias" class="mobile-nav-link py-2 border-b border-white/5 hover:text-sky-400">Garantías & Tecnología</a>
-    <a href="#instalaciones" class="mobile-nav-link py-2 border-b border-white/5 hover:text-sky-400">Instalaciones</a>
-    <a href="#opiniones" class="mobile-nav-link py-2 border-b border-white/5 hover:text-sky-400">Pacientes</a>
-    <a href="#contacto" class="mobile-nav-link py-2 hover:text-sky-400">Ubicación & Cita</a>
+
+  <nav class="flex flex-col gap-5 text-3xl font-light tracking-tight">
+    <a href="#nosotros" class="mobile-nav-link hover:opacity-70 transition-opacity">Nosotros</a>
+    <a href="#servicios" class="mobile-nav-link hover:opacity-70 transition-opacity">Tratamientos</a>
+    <a href="#por-que" class="mobile-nav-link hover:opacity-70 transition-opacity">¿Por qué nosotros?</a>
+    <a href="#testimonios" class="mobile-nav-link hover:opacity-70 transition-opacity">Testimonios</a>
+    <a href="#equipo" class="mobile-nav-link hover:opacity-70 transition-opacity">Equipo</a>
+    <a href="#contacto" class="mobile-nav-link hover:opacity-70 transition-opacity">Contacto</a>
   </nav>
-  <div class="pt-6 mt-auto flex flex-col gap-3">
-    <a href="{{ negocio.whatsapp_url or '#contacto' }}" class="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-center flex items-center justify-center gap-2 shadow-lg">
-      <span class="material-symbols-outlined">chat</span>
-      <span>Pedir Cita por WhatsApp</span>
-    </a>
+
+  <div class="space-y-4 border-t border-white/15 pt-6">
+    <button type="button" onclick="closeMobileMenu(); openBookingModal();" class="w-full py-4 rounded-full bg-white text-nova-ink font-medium text-sm tracking-wide">
+      ( Pedir Cita Ahora )
+    </button>
     {% if negocio.telefono %}
-    <a href="tel:{{ negocio.telefono }}" class="w-full py-3.5 rounded-xl bg-white/10 text-slate-200 font-semibold text-center flex items-center justify-center gap-2">
-      <span class="material-symbols-outlined">call</span>
-      <span>Llamar {{ negocio.telefono }}</span>
-    </a>
+    <a href="tel:{{ negocio.telefono }}" class="block text-center text-sm text-white/75 hover:text-white">{{ negocio.telefono }}</a>
     {% endif %}
   </div>
 </div>
 
-<main class="flex-1">
+<main>
 
-  <!-- ==================== HERO SECTION ==================== -->
-  <section id="inicio" class="relative overflow-hidden pt-12 pb-20 md:pt-20 md:pb-28 border-b border-sky-500/10">
-    <div class="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-sky-500/10 blur-[130px] pointer-events-none rounded-full"></div>
-    
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 relative z-10">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-        
-        <!-- Copy Hero -->
-        <div class="lg:col-span-7 flex flex-col space-y-6 text-center lg:text-left">
-          
-          <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-sky-500/10 border border-sky-500/25 text-xs font-semibold text-sky-300 mx-auto lg:mx-0 w-fit">
-            <span class="text-amber-400">★★★★★</span>
-            <span class="font-bold text-white">4.9/5</span>
-            <span class="text-sky-200/70">• Pacientes Satisfechos en {{ negocio.ciudad }}</span>
-          </div>
-
-          <h1 class="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-display font-bold tracking-tight leading-[1.1] text-white">
-            {{ web.titular or (negocio.nombre ~ ': Tu Salud en las Mejores Manos.') }}
-          </h1>
-
-          <p class="text-base sm:text-lg text-slate-300 font-normal leading-relaxed max-w-2xl mx-auto lg:mx-0">
-            {{ web.subtitulo or ('Atención médica y clínica especializada en ' ~ negocio.ciudad ~ '. Diagnóstico digital avanzado, cuadro facultativo colegiado y un trato cercano y transparente.') }}
-          </p>
-
-          <div class="pt-2 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4">
-            <a href="{{ negocio.whatsapp_url or '#contacto' }}" target="_blank" rel="noopener" class="w-full sm:w-auto px-8 py-4 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white font-semibold text-base shadow-xl shadow-emerald-950/40 flex items-center justify-center gap-2.5 transition-all hover:scale-[1.02]">
-              <span class="material-symbols-outlined text-xl">calendar_today</span>
-              <span>Solicitar Primera Consulta</span>
-            </a>
-
-            <a href="#especialidades" class="w-full sm:w-auto px-7 py-4 rounded-xl bg-white/5 hover:bg-white/10 border border-sky-500/20 text-sky-200 hover:text-white font-semibold text-base transition-all flex items-center justify-center gap-2">
-              <span>Ver Especialidades</span>
-              <span class="material-symbols-outlined text-lg">arrow_forward</span>
-            </a>
-          </div>
-
-          <!-- Micro Garantías -->
-          <div class="pt-4 flex flex-wrap items-center justify-center lg:justify-start gap-y-2 gap-x-6 text-xs text-sky-200/60 font-medium">
-            <span class="flex items-center gap-1.5">
-              <span class="material-symbols-outlined text-sky-400 text-base">verified</span>
-              Equipo médico colegiado
-            </span>
-            <span class="flex items-center gap-1.5">
-              <span class="material-symbols-outlined text-emerald-400 text-base">biotech</span>
-              Diagnóstico 3D digital
-            </span>
-            <span class="flex items-center gap-1.5">
-              <span class="material-symbols-outlined text-amber-400 text-base">payments</span>
-              Financiación a medida disponible
-            </span>
-          </div>
-
-        </div>
-
-        <!-- Imagen Hero Clínica -->
-        <div class="lg:col-span-5 relative">
-          <div class="relative mx-auto max-w-md lg:max-w-none">
-            <div class="relative rounded-3xl overflow-hidden border border-sky-400/25 bg-gradient-to-b from-sky-400/15 to-transparent p-2 shadow-2xl shadow-sky-950/50">
-              <div class="rounded-2xl overflow-hidden aspect-[4/5] bg-[#111D3E] relative">
-                {% if ig.posts and ig.posts[0] and (ig.posts[0].image_url or ig.posts[0].imagen) %}
-                <img src="{{ ig.posts[0].image_url or ig.posts[0].imagen }}" alt="{{ negocio.nombre }}" class="w-full h-full object-cover"/>
-                {% else %}
-                <img src="https://images.unsplash.com/photo-1629909613654-28e377c37b09?w=800&q=80" alt="Clínica y Salud" class="w-full h-full object-cover"/>
-                {% endif %}
-                <div class="absolute inset-0 bg-gradient-to-t from-[#080D1A] via-transparent to-transparent opacity-80"></div>
-                
-                <div class="absolute bottom-4 left-4 right-4 p-4 rounded-xl bg-[#080D1A]/85 backdrop-blur-md border border-sky-500/20 flex items-center justify-between">
-                  <div>
-                    <span class="text-xs text-sky-300 font-bold tracking-wider uppercase block">Atención Personalizada</span>
-                    <span class="text-sm font-bold text-white">{{ negocio.nombre }}</span>
-                  </div>
-                  <span class="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-semibold border border-emerald-500/30">
-                    Cita Previa
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-      </div>
-    </div>
-  </section>
-
-  <!-- ==================== GARANTÍAS CLÍNICAS (4 PILARES) ==================== -->
-  <section id="garantias" class="py-12 bg-[#0C1428] border-b border-sky-500/10">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        
-        <div class="p-6 rounded-2xl card-clinical">
-          <div class="w-12 h-12 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center mb-4">
-            <span class="material-symbols-outlined text-2xl">medical_services</span>
-          </div>
-          <h3 class="font-display font-bold text-lg text-white mb-1">Médicos Colegiados</h3>
-          <p class="text-sm text-slate-300">Facultativos acreditados con formación continua y trayectoria en centros de referencia.</p>
-        </div>
-
-        <div class="p-6 rounded-2xl card-clinical">
-          <div class="w-12 h-12 rounded-xl bg-teal-500/20 text-teal-400 flex items-center justify-center mb-4">
-            <span class="material-symbols-outlined text-2xl">devices</span>
-          </div>
-          <h3 class="font-display font-bold text-lg text-white mb-1">Tecnología 3D</h3>
-          <p class="text-sm text-slate-300">Diagnóstico por imagen digital de alta definición para tratamientos menos invasivos.</p>
-        </div>
-
-        <div class="p-6 rounded-2xl card-clinical">
-          <div class="w-12 h-12 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center mb-4">
-            <span class="material-symbols-outlined text-2xl">fact_check</span>
-          </div>
-          <h3 class="font-display font-bold text-lg text-white mb-1">Primera Valoración</h3>
-          <p class="text-sm text-slate-300">Estudio inicial completo con presupuesto cerrado y opciones terapéuticas detalladas.</p>
-        </div>
-
-        <div class="p-6 rounded-2xl card-clinical">
-          <div class="w-12 h-12 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center mb-4">
-            <span class="material-symbols-outlined text-2xl">credit_card</span>
-          </div>
-          <h3 class="font-display font-bold text-lg text-white mb-1">Financiación Flexible</h3>
-          <p class="text-sm text-slate-300">Facilidades de pago sin intereses para que tu salud sea siempre tu máxima prioridad.</p>
-        </div>
-
-      </div>
-    </div>
-  </section>
-
-  <!-- ==================== ESPECIALIDADES ==================== -->
-  <section id="especialidades" class="py-20 max-w-7xl mx-auto px-4 sm:px-6">
-    <div class="text-center max-w-3xl mx-auto mb-16">
-      <span class="text-xs text-sky-400 font-bold uppercase tracking-wider block mb-2">Cuadro Facultativo</span>
-      <h2 class="text-3xl sm:text-4xl font-display font-bold text-white mb-4">
-        Especialidades Médicas y Tratamientos
-      </h2>
-      <p class="text-slate-300 text-base sm:text-lg">
-        Procedimientos avanzados adaptados a cada paciente con el rigor y la cercanía que mereces.
-      </p>
+  <!-- ==================== 2. HERO (FULL-BLEED EDITORIAL PORTRAIT) ==================== -->
+  <section id="inicio" class="relative min-h-[92vh] sm:min-h-[96vh] flex flex-col justify-between overflow-hidden bg-nova-charcoal text-white">
+    <!-- Background Full-Bleed Portrait -->
+    <div class="absolute inset-0 z-0">
+      <img src="{{ hero_img }}" alt="{{ clinic_name }} en {{ clinic_city }}" fetchpriority="high" decoding="async" class="w-full h-full object-cover object-[center_22%] sm:object-center scale-[1.01]"/>
+      <div class="absolute inset-0 bg-gradient-to-b from-black/45 via-black/20 to-black/60"></div>
+      <div class="absolute inset-0 bg-gradient-to-r from-black/55 via-black/20 to-transparent"></div>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-      {% for s in web.servicios or [] %}
-      <div class="rounded-2xl card-clinical overflow-hidden flex flex-col hover:border-sky-400/40 transition-all hover:-translate-y-1">
-        
-        <div class="aspect-[16/10] bg-[#14234C] relative overflow-hidden">
-          {% if s.imagen %}
-          <img src="{{ s.imagen }}" alt="{{ s.nombre }}" class="w-full h-full object-cover"/>
-          {% else %}
-          <div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-sky-900/40 to-[#0F172A] text-sky-300">
-            <span class="material-symbols-outlined text-4xl">healing</span>
-          </div>
-          {% endif %}
-          <div class="absolute top-3 right-3 px-3 py-1 rounded-full bg-[#080D1A]/85 backdrop-blur-md text-sky-300 text-xs font-bold border border-sky-400/20">
-            {{ s.precio_o_duracion or 'Consultar valoración' }}
-          </div>
-        </div>
-
-        <div class="p-6 flex-1 flex flex-col justify-between space-y-4">
-          <div>
-            <h3 class="text-xl font-display font-bold text-white mb-2">{{ s.nombre }}</h3>
-            <p class="text-sm text-slate-300 leading-relaxed">{{ s.descripcion }}</p>
-          </div>
-
-          <ul class="space-y-2 text-xs text-slate-300 border-t border-white/5 pt-4">
-            <li class="flex items-center gap-2">
-              <span class="material-symbols-outlined text-emerald-400 text-base">check_circle</span>
-              <span>Evaluación clínica individualizada</span>
-            </li>
-            <li class="flex items-center gap-2">
-              <span class="material-symbols-outlined text-emerald-400 text-base">check_circle</span>
-              <span>Seguimiento post-tratamiento incluido</span>
-            </li>
-          </ul>
-
-          <a href="{{ negocio.whatsapp_url or '#contacto' }}" target="_blank" rel="noopener" class="w-full py-3 rounded-xl bg-white/5 hover:bg-emerald-500 hover:text-white border border-sky-500/20 text-sky-200 font-semibold text-sm text-center flex items-center justify-center gap-2 transition-all group">
-            <span>Consultar Cita para este Servicio</span>
-            <span class="material-symbols-outlined text-base group-hover:translate-x-1 transition-transform">arrow_forward</span>
-          </a>
-        </div>
-
-      </div>
-      {% endfor %}
-    </div>
-  </section>
-
-  <!-- ==================== INSTALACIONES / GALERÍA ==================== -->
-  <section id="instalaciones" class="py-20 bg-[#0C1428] border-t border-sky-500/10">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
-      
-      <div class="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
-        <div>
-          <span class="text-xs text-sky-400 font-bold uppercase tracking-wider block mb-2">Instalaciones & Equipo</span>
-          <h2 class="text-3xl sm:text-4xl font-display font-bold text-white">
-            Espacios Diseñados para Tu Confort
-          </h2>
-        </div>
-        {% if negocio.instagram_url %}
-        <a href="{{ negocio.instagram_url }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 text-sm font-semibold text-sky-300 hover:text-white transition-colors">
-          <span>Ver más en Instagram</span>
-          <span class="material-symbols-outlined text-base">open_in_new</span>
-        </a>
-        {% endif %}
-      </div>
-
-      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-        {% for post in (ig.posts or [])[:8] %}
-        {% if post.image_url or post.imagen %}
-        <div class="group relative aspect-square rounded-2xl overflow-hidden bg-[#111D3E] border border-sky-500/20 cursor-pointer" onclick="openLightbox('{{ post.image_url or post.imagen }}')">
-          <img src="{{ post.image_url or post.imagen }}" alt="{{ post.caption or negocio.nombre }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"/>
-          <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-4">
-            <span class="material-symbols-outlined text-white text-xl">zoom_in</span>
-          </div>
+    <div class="relative z-10 max-w-[1440px] w-full mx-auto px-5 sm:px-8 lg:px-12 pt-32 sm:pt-40 pb-14 sm:pb-20 flex-1 flex flex-col justify-between gap-12">
+      <!-- Top Editorial H1 -->
+      <div class="max-w-4xl">
+        {% if negocio.rating %}
+        <div class="inline-flex items-center gap-2 text-xs tracking-wide text-white/85 mb-6">
+          <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
+          <span>{{ clinic_cat }} en {{ clinic_city }}</span>
+          <span class="text-white/50">•</span>
+          <span>★ {{ negocio.rating }}{% if negocio.reviews_count %} ({{ negocio.reviews_count }} reseñas){% endif %}</span>
         </div>
         {% endif %}
-        {% endfor %}
+
+        <h1 class="text-4xl sm:text-6xl lg:text-[5.25rem] font-normal tracking-[-0.03em] leading-[1.03] text-white">
+          {{ web.titular_normal or 'Tu sonrisa, nuestro compromiso' }}
+          <span class="block sm:inline font-editorial-italic text-[1.12em] font-normal text-white/95">
+            {{ web.titular_cursiva or 'con la excelencia' }}
+          </span>
+        </h1>
       </div>
 
+      <!-- Bottom Copy & Parenthetical CTA -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 items-end gap-8 pt-8">
+        <div class="lg:col-span-5 lg:col-start-5 space-y-5">
+          <p class="text-sm sm:text-base text-white/85 font-light leading-relaxed max-w-md">
+            {{ web.subtitulo or ('Odontología profesional diseñada para tu confort y bienestar en ' ~ clinic_city ~ '. Solicita hoy tu primera valoración personalizada.') }}
+          </p>
+          <div class="flex flex-wrap items-center gap-6">
+            <button type="button" onclick="openBookingModal()" class="text-sm sm:text-base font-medium tracking-wide text-white hover:opacity-75 transition-opacity cursor-pointer">
+              ( Pedir Cita )
+            </button>
+            <a href="#servicios" class="text-xs sm:text-sm text-white/75 hover:text-white transition-colors underline underline-offset-4 decoration-white/30">
+              Explorar tratamientos
+            </a>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
-  <!-- ==================== OPINIONES DE PACIENTES ==================== -->
-  <section id="opiniones" class="py-20 max-w-7xl mx-auto px-4 sm:px-6">
-    <div class="text-center max-w-2xl mx-auto mb-16">
-      <div class="flex items-center justify-center gap-1 text-amber-400 mb-2">
-        ★★★★★
-      </div>
-      <h2 class="text-3xl sm:text-4xl font-display font-bold text-white mb-3">
-        La Opinión de Nuestros Pacientes
-      </h2>
-      <p class="text-slate-300 text-base">
-        Testimonios reales de personas que han confiado su salud y la de su familia a {{ negocio.nombre }}.
-      </p>
-    </div>
-
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-      
-      <div class="p-6 sm:p-8 rounded-2xl card-clinical flex flex-col justify-between">
-        <div class="space-y-3">
-          <div class="flex text-amber-400 text-sm">★★★★★</div>
-          <p class="text-sm text-slate-300 italic leading-relaxed">
-            «Excelente trato y profesionalidad. Me explicaron cada fase del tratamiento con total claridad y sin prisas. La clínica es impecable.»
-          </p>
+  <!-- ==================== 3. SOBRE NOSOTROS (WHITE EDITORIAL) ==================== -->
+  <section id="nosotros" class="bg-white py-20 sm:py-28 lg:py-36">
+    <div class="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
+      <!-- Top Hanging-Indent Editorial Statement -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start reveal-up">
+        <div class="lg:col-span-3 pt-2">
+          <span class="inline-flex items-center gap-2 text-xs sm:text-sm text-nova-muted font-medium tracking-wide">
+            <span class="w-1.5 h-1.5 rounded-full bg-nova-ink"></span>
+            Nosotros
+          </span>
         </div>
-        <div class="flex items-center gap-3 pt-6 border-t border-white/5 mt-4">
-          <div class="w-10 h-10 rounded-full bg-sky-500/20 text-sky-400 font-bold flex items-center justify-center text-sm">
-            JB
-          </div>
-          <div>
-            <span class="text-sm font-bold text-white block">Jordi Bosch</span>
-            <span class="text-xs text-slate-400">Paciente Verificado • Barcelona</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="p-6 sm:p-8 rounded-2xl card-clinical flex flex-col justify-between">
-        <div class="space-y-3">
-          <div class="flex text-amber-400 text-sm">★★★★★</div>
-          <p class="text-sm text-slate-300 italic leading-relaxed">
-            «Tenía mucho miedo antes de ir y la experiencia no pudo ser mejor. Prácticamente sin molestias y el resultado ha sido perfecto.»
-          </p>
-        </div>
-        <div class="flex items-center gap-3 pt-6 border-t border-white/5 mt-4">
-          <div class="w-10 h-10 rounded-full bg-teal-500/20 text-teal-400 font-bold flex items-center justify-center text-sm">
-            MN
-          </div>
-          <div>
-            <span class="text-sm font-bold text-white block">Marta Navarro</span>
-            <span class="text-xs text-slate-400">Paciente Verificada • Barcelona</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="p-6 sm:p-8 rounded-2xl card-clinical flex flex-col justify-between">
-        <div class="space-y-3">
-          <div class="flex text-amber-400 text-sm">★★★★★</div>
-          <p class="text-sm text-slate-300 italic leading-relaxed">
-            «Puntuales, equipamiento de última generación y facilidades para coordinar las citas por WhatsApp. Muy recomendables.»
-          </p>
-        </div>
-        <div class="flex items-center gap-3 pt-6 border-t border-white/5 mt-4">
-          <div class="w-10 h-10 rounded-full bg-emerald-500/20 text-emerald-400 font-bold flex items-center justify-center text-sm">
-            AR
-          </div>
-          <div>
-            <span class="text-sm font-bold text-white block">Albert Riera</span>
-            <span class="text-xs text-slate-400">Paciente Verificado • Barcelona</span>
-          </div>
-        </div>
-      </div>
-
-    </div>
-  </section>
-
-  <!-- ==================== CONTACTO & UBICACIÓN ==================== -->
-  <section id="contacto" class="py-20 bg-[#0C1428] border-t border-sky-500/10">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-        
-        <div class="lg:col-span-6 space-y-6">
-          <span class="text-xs text-sky-400 font-bold uppercase tracking-wider block">Primera Consulta</span>
-          <h2 class="text-3xl sm:text-4xl font-display font-bold text-white">
-            Estamos a Tu Disposición en {{ negocio.ciudad }}
+        <div class="lg:col-span-9">
+          <h2 class="text-3xl sm:text-4xl lg:text-[3.35rem] font-normal tracking-[-0.025em] leading-[1.12] text-nova-ink">
+            {{ web.about_titular_antes or ('En ' ~ clinic_name ~ ', nos dedicamos a ofrecer ') }}<span class="font-editorial-italic text-[1.12em]">{{ web.about_titular_cursiva or 'odontología de excelencia en un entorno cálido' }}</span>{{ web.about_titular_despues or (' en ' ~ clinic_city ~ '. Nuestro equipo combina experiencia clínica y tecnología digital.') }}
           </h2>
-          <p class="text-slate-300 text-base leading-relaxed">
-            Puedes solicitar tu primera valoración clínica por WhatsApp o llamando directamente al centro para agendar fecha y hora.
+        </div>
+      </div>
+
+      <!-- Bottom Asymmetric Portrait + Copy -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-end mt-14 sm:mt-20 reveal-up">
+        <div class="lg:col-span-5 lg:col-start-1">
+          <div class="rounded-2xl overflow-hidden aspect-[4/4.3] bg-neutral-100">
+            <img src="{{ about_img }}" alt="Sonrisa natural en {{ clinic_name }}" loading="lazy" decoding="async" class="w-full h-full object-cover object-top"/>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 lg:col-start-7 space-y-6 pb-2">
+          <div class="w-11 h-11 rounded-full border border-nova-ink/20 flex items-center justify-center" aria-hidden="true">
+            <span class="w-2 h-2 rounded-full bg-nova-ink"></span>
+          </div>
+          <p class="text-base sm:text-lg text-nova-muted leading-relaxed font-normal">
+            {{ web.about_texto or web.sobre_nosotros or ('Ofrecemos atención dental de primer nivel en un espacio acogedor en ' ~ clinic_city ~ '. Escuchamos tus necesidades y diseñamos planes personalizados con total transparencia.') }}
           </p>
-
-          <div class="space-y-4 pt-2">
-            <div class="flex items-start gap-4 p-4 rounded-2xl card-clinical">
-              <div class="w-10 h-10 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center shrink-0">
-                <span class="material-symbols-outlined">location_on</span>
-              </div>
-              <div>
-                <span class="text-xs text-slate-400 block">Dirección de la Clínica</span>
-                <span class="text-sm font-bold text-white">{{ negocio.direccion or ('Centro de ' ~ negocio.ciudad) }}</span>
-                <span class="text-xs text-slate-400 block">{{ negocio.codigo_postal }} {{ negocio.ciudad }}</span>
-              </div>
-            </div>
-
-            <div class="flex items-start gap-4 p-4 rounded-2xl card-clinical">
-              <div class="w-10 h-10 rounded-xl bg-teal-500/20 text-teal-400 flex items-center justify-center shrink-0">
-                <span class="material-symbols-outlined">schedule</span>
-              </div>
-              <div>
-                <span class="text-xs text-slate-400 block">Horario de Consultas</span>
-                <span class="text-sm font-bold text-white">Lunes a Viernes: 09:00 – 20:00</span>
-                <span class="text-xs text-slate-400 block">Sábados: 09:30 – 14:00 (Urgencias & Cita Previa)</span>
-              </div>
-            </div>
-
-            {% if negocio.telefono %}
-            <div class="flex items-start gap-4 p-4 rounded-2xl card-clinical">
-              <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
-                <span class="material-symbols-outlined">call</span>
-              </div>
-              <div>
-                <span class="text-xs text-slate-400 block">Teléfono del Centro</span>
-                <a href="tel:{{ negocio.telefono }}" class="text-sm font-bold text-white hover:text-sky-400 transition-colors">
-                  {{ negocio.telefono }}
-                </a>
-              </div>
-            </div>
+          <div class="pt-2 flex flex-wrap items-center gap-6 text-xs sm:text-sm text-nova-ink font-medium">
+            <button type="button" onclick="openBookingModal()" class="hover:opacity-65 transition-opacity cursor-pointer">
+              ( Conoce la clínica )
+            </button>
+            {% if negocio.direccion %}
+            <span class="text-nova-muted font-normal">{{ negocio.direccion }}, {{ clinic_city }}</span>
             {% endif %}
           </div>
         </div>
+      </div>
+    </div>
+  </section>
 
+  <!-- ==================== 4. TRATAMIENTOS (COOL GRAY STAGGERED 4-COL GRID) ==================== -->
+  <section id="servicios" class="bg-nova-gray py-20 sm:py-28 lg:py-36">
+    <div class="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
+      <!-- Header -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end mb-14 sm:mb-20 reveal-up">
+        <div class="lg:col-span-3">
+          <span class="inline-flex items-center gap-2 text-xs sm:text-sm text-nova-ink/70 font-medium tracking-wide">
+            <span class="w-1.5 h-1.5 rounded-full bg-nova-ink"></span>
+            Tratamientos
+          </span>
+        </div>
         <div class="lg:col-span-6">
-          <div class="p-8 rounded-3xl card-clinical text-center space-y-6">
-            <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-sky-500 to-teal-600 flex items-center justify-center text-white mx-auto shadow-lg shadow-sky-950/40">
-              <span class="material-symbols-outlined text-3xl">chat</span>
+          <h2 class="text-3xl sm:text-5xl lg:text-[3.6rem] font-normal tracking-[-0.03em] leading-[1.06] text-nova-ink">
+            Transformando sonrisas con
+            <span class="font-editorial-italic text-[1.12em]">tratamientos modernos</span>
+          </h2>
+        </div>
+        <div class="lg:col-span-3">
+          <p class="text-sm text-nova-ink/75 leading-relaxed">
+            Desde estética dental e implantología hasta ortodoncia invisible, cada procedimiento se planifica a medida para tu comodidad.
+          </p>
+        </div>
+      </div>
+
+      <!-- 4-Column Staggered Editorial Grid (Nova Dental signature spacers: pos 2, 7, 9) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        {% for s in servicios_list[:9] %}
+          {% set idx = loop.index %}
+          {% set num_str = '(0' ~ idx ~ ')' if idx < 10 else '(' ~ idx ~ ')' %}
+          {% set s_name = s.nombre or 'Tratamiento Dental' %}
+          {% set s_norm = s.nombre_normal or s_name %}
+          {% set s_ital = s.nombre_cursiva or '' %}
+
+          {# Intentional editorial whitespace spacers on desktop matching Nova Dental #}
+          {% if idx == 2 or idx == 6 or idx == 7 %}
+            {% if idx == 2 %}
+              <div class="hidden lg:block" aria-hidden="true"></div>
+            {% elif idx == 6 %}
+              <div class="hidden lg:block" aria-hidden="true"></div>
+            {% elif idx == 7 %}
+              <div class="hidden lg:block" aria-hidden="true"></div>
+            {% endif %}
+          {% endif %}
+
+          <article
+            class="service-card rounded-2xl p-6 min-h-[260px] sm:min-h-[295px] flex flex-col justify-between cursor-pointer group"
+            onclick="openBookingModal('{{ s_name|replace("'", "") }}')"
+            tabindex="0"
+            role="button"
+            aria-label="Pedir cita para {{ s_name }}"
+            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openBookingModal('{{ s_name|replace("'", "") }}');}"
+          >
+            <div class="service-card__bg"></div>
+
+            <!-- Top Row: Thumbnail + ( + ) / Hover CTA -->
+            <div class="service-card__content flex items-start justify-between gap-3">
+              <div class="relative h-16 w-16 shrink-0">
+                <div class="service-card__thumb w-16 h-16 rounded-xl overflow-hidden bg-neutral-100 border border-black/5">
+                  {% if s.imagen %}
+                  <img src="{{ s.imagen }}" alt="{{ s_name }}" loading="lazy" decoding="async" class="w-full h-full object-cover"/>
+                  {% else %}
+                  <div class="w-full h-full flex items-center justify-center text-xs font-semibold text-nova-muted">{{ num_str }}</div>
+                  {% endif %}
+                </div>
+                <span class="service-card__hover-cta absolute top-0 left-0 whitespace-nowrap text-xs font-medium tracking-wide text-white">
+                  Pedir Cita
+                </span>
+              </div>
+              <span class="text-xs font-medium tracking-wide opacity-75 shrink-0">( + )</span>
             </div>
-            <div>
-              <h3 class="text-2xl font-display font-bold text-white mb-2">Pide Tu Cita por WhatsApp</h3>
-              <p class="text-sm text-slate-300 max-w-md mx-auto">
-                Indícanos la especialidad que necesitas y te responderemos con las fechas y horas disponibles.
+
+            <!-- Bottom Row: Index + Mixed Title + Hover Description -->
+            <div class="service-card__content pt-8">
+              <span class="block text-xs font-medium opacity-55 mb-2">{{ num_str }}</span>
+              <h3 class="text-xl sm:text-2xl font-normal tracking-[-0.02em] leading-tight">
+                {% if s_ital %}
+                  {{ s_norm }} <span class="font-editorial-italic text-[1.15em]">{{ s_ital }}</span>
+                {% else %}
+                  {{ s_name }}
+                {% endif %}
+              </h3>
+              <p class="service-card__desc text-xs sm:text-[13px] leading-relaxed font-light">
+                {{ s.descripcion or 'Evaluación personalizada con diagnóstico digital 3D y plan de tratamiento transparente.' }}
               </p>
             </div>
+          </article>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
 
-            <a href="{{ negocio.whatsapp_url or '#contacto' }}" target="_blank" rel="noopener" class="w-full py-4 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white font-bold text-base flex items-center justify-center gap-2 shadow-xl shadow-emerald-950/40 transition-all hover:scale-[1.02]">
-              <span class="material-symbols-outlined text-xl">calendar_today</span>
-              <span>Abrir WhatsApp y Reservar Cita</span>
-            </a>
+  <!-- ==================== 5. ¿POR QUÉ NOSOTROS? (STICKY STACKING CARDS) ==================== -->
+  <section id="por-que" class="bg-nova-gray pt-8 pb-20 sm:pb-32">
+    <div class="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
+      <!-- Header -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end mb-14 sm:mb-20 reveal-up">
+        <div class="lg:col-span-3">
+          <span class="inline-flex items-center gap-2 text-xs sm:text-sm text-nova-ink/70 font-medium tracking-wide">
+            <span class="w-1.5 h-1.5 rounded-full bg-nova-ink"></span>
+            ¿Por qué nosotros?
+          </span>
+        </div>
+        <div class="lg:col-span-9 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <h2 class="text-3xl sm:text-5xl lg:text-[3.6rem] font-normal tracking-[-0.03em] leading-[1.06] text-nova-ink max-w-2xl">
+            <span class="font-editorial-italic text-[1.12em]">Soluciones expertas</span> con un toque de innovación
+          </h2>
+          <p class="text-sm text-nova-ink/75 leading-relaxed max-w-xs">
+            Combinamos criterio médico, tecnología digital y trato humano para que cuidar tu sonrisa sea sencillo.
+          </p>
+        </div>
+      </div>
 
-            <a href="https://www.google.com/maps/search/?api=1&query={{ ((negocio.nombre or '') ~ ' ' ~ (negocio.ciudad or ''))|urlencode }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 text-xs font-semibold text-sky-300 hover:text-white transition-colors">
-              <span class="material-symbols-outlined text-sm">directions</span>
-              <span>Cómo llegar a la clínica en Google Maps</span>
-            </a>
+      <!-- Stacking Cards -->
+      <div class="space-y-6 sm:space-y-8">
+        {% for item in why_list[:4] %}
+        {% set card_idx = loop.index %}
+        <div class="why-stack-card rounded-3xl bg-white p-7 sm:p-10 lg:p-14 overflow-hidden border border-black/[0.04]" style="top: calc({{ 5 + card_idx * 1.1 }}rem + var(--sat, 0px));">
+          <!-- Subtle Editorial Watermark Title -->
+          <div class="hidden sm:block text-[4.5rem] lg:text-[6.2rem] font-normal tracking-[-0.04em] leading-none text-nova-ink/[0.045] select-none truncate mb-4 -mt-2" aria-hidden="true">
+            {{ item.titulo }}
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-end">
+            <!-- Left Info + Index -->
+            <div class="lg:col-span-6 flex flex-col justify-between min-h-[200px] lg:min-h-[300px] gap-8">
+              <div class="space-y-4">
+                <h3 class="text-2xl sm:text-3xl lg:text-4xl font-normal tracking-[-0.025em] text-nova-ink">
+                  {{ item.titulo }}
+                </h3>
+                <p class="text-sm sm:text-base text-nova-muted leading-relaxed max-w-lg">
+                  {{ item.descripcion }}
+                </p>
+              </div>
+              <div class="text-3xl sm:text-5xl font-light tracking-tight text-nova-ink/20">
+                {{ item.numero or ('(0' ~ card_idx ~ ')') }}
+              </div>
+            </div>
+
+            <!-- Right Clinical Photo + Parenthetical Badge -->
+            <div class="lg:col-span-6 space-y-4">
+              <div class="rounded-2xl overflow-hidden aspect-[16/10] bg-neutral-100">
+                <img src="{{ item.imagen or 'https://images.unsplash.com/photo-1629909613654-28e377c37b09?w=1000&auto=format&fit=crop&q=85' }}" alt="{{ item.titulo }}" loading="lazy" decoding="async" class="w-full h-full object-cover"/>
+              </div>
+              <div class="flex items-center justify-between pt-1">
+                <div class="w-8 h-8 rounded-full border border-nova-ink/20 flex items-center justify-center" aria-hidden="true">
+                  <span class="w-1.5 h-1.5 rounded-full bg-nova-ink"></span>
+                </div>
+                <span class="text-xs sm:text-sm font-medium text-nova-muted tracking-wide">
+                  {{ item.etiqueta or '(Excelencia Clínica)' }}
+                </span>
+              </div>
+            </div>
           </div>
         </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
 
+  <!-- ==================== 6. TESTIMONIOS (4-COL EDITORIAL BENTO) ==================== -->
+  <section id="testimonios" class="bg-nova-gray pt-4 pb-24 sm:pb-36">
+    <div class="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
+      <!-- Header -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end mb-14 sm:mb-20 reveal-up">
+        <div class="lg:col-span-3">
+          <span class="inline-flex items-center gap-2 text-xs sm:text-sm text-nova-ink/70 font-medium tracking-wide">
+            <span class="w-1.5 h-1.5 rounded-full bg-nova-ink"></span>
+            Testimonios
+          </span>
+        </div>
+        <div class="lg:col-span-9 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <h2 class="text-3xl sm:text-5xl lg:text-[3.6rem] font-normal tracking-[-0.03em] leading-[1.06] text-nova-ink max-w-2xl">
+            Detrás de cada sonrisa hay una <span class="font-editorial-italic text-[1.12em]">historia</span>
+          </h2>
+          <p class="text-sm text-nova-ink/75 leading-relaxed max-w-xs">
+            {% if negocio.rating %}
+              Valorados con {{ negocio.rating }}/5{% if negocio.reviews_count %} por más de {{ negocio.reviews_count }} pacientes{% endif %} en {{ clinic_city }}.
+            {% else %}
+              Opiniones de pacientes que han confiado su salud bucodental a {{ clinic_name }}.
+            {% endif %}
+          </p>
+        </div>
+      </div>
+
+      <!-- Desktop 4-Column Bento Grid / Mobile Horizontal Snap -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        <!-- Bento Photo 1 (2-col wide on desktop) -->
+        <div class="sm:col-span-2 rounded-2xl overflow-hidden min-h-[260px] sm:min-h-[300px] bg-neutral-200">
+          <img src="{{ test_photos[0] }}" alt="Atención dental personalizada en {{ clinic_name }}" loading="lazy" decoding="async" class="w-full h-full object-cover"/>
+        </div>
+
+        <!-- Review Cards 1 & 2 (Row 1 right) -->
+        {% for t in testimonios_list[:2] %}
+        <article class="rounded-2xl bg-white p-6 sm:p-7 flex flex-col justify-between min-h-[280px]">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="text-xs tracking-[0.15em] text-nova-ink" aria-label="Valoración {{ t.puntuacion or 5 }} de 5">★★★★★</div>
+              <span class="text-[11px] font-medium text-nova-muted">{{ t.puntuacion or '5.0' }}</span>
+            </div>
+            <p class="text-sm text-nova-ink/85 leading-relaxed">
+              «{{ t.texto }}»
+            </p>
+          </div>
+          <div class="flex items-center gap-3 pt-6 mt-4 border-t border-black/5">
+            {% if t.avatar %}
+            <img src="{{ t.avatar }}" alt="{{ t.nombre }}" loading="lazy" decoding="async" class="w-10 h-10 rounded-full object-cover shrink-0"/>
+            {% else %}
+            <div class="w-10 h-10 rounded-full bg-nova-gray/50 flex items-center justify-center text-xs font-semibold text-nova-ink shrink-0">{{ (t.nombre or 'P')[:2]|upper }}</div>
+            {% endif %}
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-nova-ink truncate">{{ t.nombre }}</div>
+              <div class="text-xs text-nova-muted truncate">{{ t.tratamiento or 'Paciente verificado' }}</div>
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+
+        <!-- Review Cards 3, 4 & 5 (Row 2 left) -->
+        {% for t in testimonios_list[2:5] %}
+        <article class="rounded-2xl bg-white p-6 sm:p-7 flex flex-col justify-between min-h-[280px]">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="text-xs tracking-[0.15em] text-nova-ink" aria-label="Valoración {{ t.puntuacion or 5 }} de 5">★★★★★</div>
+              <span class="text-[11px] font-medium text-nova-muted">{{ t.puntuacion or '5.0' }}</span>
+            </div>
+            <p class="text-sm text-nova-ink/85 leading-relaxed">
+              «{{ t.texto }}»
+            </p>
+          </div>
+          <div class="flex items-center gap-3 pt-6 mt-4 border-t border-black/5">
+            {% if t.avatar %}
+            <img src="{{ t.avatar }}" alt="{{ t.nombre }}" loading="lazy" decoding="async" class="w-10 h-10 rounded-full object-cover shrink-0"/>
+            {% else %}
+            <div class="w-10 h-10 rounded-full bg-nova-gray/50 flex items-center justify-center text-xs font-semibold text-nova-ink shrink-0">{{ (t.nombre or 'P')[:2]|upper }}</div>
+            {% endif %}
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-nova-ink truncate">{{ t.nombre }}</div>
+              <div class="text-xs text-nova-muted truncate">{{ t.tratamiento or 'Paciente verificado' }}</div>
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+
+        <!-- Bento Photo 2 (Row 2 right) -->
+        <div class="rounded-2xl overflow-hidden min-h-[260px] bg-neutral-200">
+          <img src="{{ test_photos[1] if test_photos|length > 1 else test_photos[0] }}" alt="Ortodoncia y sonrisa en {{ clinic_name }}" loading="lazy" decoding="async" class="w-full h-full object-cover"/>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 7. EQUIPO (WHITE INTERACTIVE 3-COL SLIDER) ==================== -->
+  <section id="equipo" class="bg-white py-20 sm:py-28 lg:py-36">
+    <div class="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
+      <!-- Header -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start mb-14 sm:mb-20 reveal-up">
+        <div class="lg:col-span-3 pt-2">
+          <span class="inline-flex items-center gap-2 text-xs sm:text-sm text-nova-muted font-medium tracking-wide">
+            <span class="w-1.5 h-1.5 rounded-full bg-nova-ink"></span>
+            Equipo
+          </span>
+        </div>
+        <div class="lg:col-span-9">
+          <h2 class="text-3xl sm:text-4xl lg:text-[3.35rem] font-normal tracking-[-0.025em] leading-[1.12] text-nova-ink">
+            Nuestro equipo de especialistas está comprometido con ofrecerte una
+            <span class="font-editorial-italic text-[1.12em]">atención dental personalizada</span>
+            y de máxima calidad.
+          </h2>
+        </div>
+      </div>
+
+      <!-- 3-Column Specialist Carousel -->
+      <div id="team-carousel" class="relative">
+        {% for doc in equipo_list %}
+        {% set d_idx = loop.index0 %}
+        {% set d_total = equipo_list|length %}
+        <div class="team-slide grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch {{ '' if d_idx == 0 else 'hidden' }}" data-slide="{{ d_idx }}">
+          <!-- Left: Dr. Name, Role & Specializations -->
+          <div class="lg:col-span-4 flex flex-col justify-between gap-8 order-2 lg:order-1">
+            <div>
+              <h3 class="text-3xl sm:text-4xl font-normal tracking-[-0.025em] text-nova-ink">
+                <span class="font-editorial-italic text-[1.15em] mr-1">{{ doc.prefijo or 'Dr.' }}</span>{{ doc.nombre }}
+              </h3>
+              <p class="text-sm text-nova-muted mt-2">{{ doc.cargo or 'Especialista en Odontología' }}</p>
+            </div>
+
+            <div class="space-y-3">
+              <span class="text-xs font-medium text-nova-muted tracking-wide block">(Especialización)</span>
+              <div class="flex flex-wrap gap-2">
+                {% for esp in (doc.especialidades or ['Odontología general', 'Estética dental']) %}
+                <span class="px-3.5 py-1.5 rounded-full bg-neutral-100 text-xs font-medium text-nova-ink">
+                  {{ esp }}
+                </span>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+
+          <!-- Center: Rounded Square Studio Portrait -->
+          <div class="lg:col-span-4 order-1 lg:order-2">
+            <div class="rounded-2xl overflow-hidden aspect-[4/4.4] bg-neutral-100">
+              <img src="{{ doc.imagen or 'https://images.unsplash.com/photo-1594824476967-48c8b964273f?w=800&auto=format&fit=crop&q=85' }}" alt="{{ (doc.prefijo or 'Dr.') ~ ' ' ~ (doc.nombre or 'Especialista') }}" loading="lazy" decoding="async" class="w-full h-full object-cover object-top"/>
+            </div>
+          </div>
+
+          <!-- Right: Bio, Counter & Circular Controls -->
+          <div class="lg:col-span-4 flex flex-col justify-between gap-8 order-3">
+            <div class="space-y-5">
+              <p class="text-sm sm:text-base text-nova-muted leading-relaxed">
+                {{ doc.bio or 'Especialista comprometido con una odontología precisa, cercana y mínimamente invasiva.' }}
+              </p>
+              <button type="button" onclick="openBookingModal('', '{{ ((doc.prefijo or 'Dr.') ~ ' ' ~ (doc.nombre or ''))|replace("'", "") }}')" class="text-xs sm:text-sm font-medium text-nova-ink hover:opacity-65 transition-opacity cursor-pointer">
+                ( Pedir cita con {{ doc.prefijo or 'Dr.' }} {{ (doc.nombre or '').split(' ')[0] }} )
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between pt-4 border-t border-black/10">
+              <span class="text-sm font-medium tracking-wider text-nova-ink">
+                0{{ loop.index }}/0{{ d_total }}
+              </span>
+              <div class="flex items-center gap-2.5">
+                <button type="button" onclick="changeTeamSlide(-1)" class="w-11 h-11 rounded-full border border-nova-ink/20 hover:bg-nova-ink hover:text-white transition-colors flex items-center justify-center cursor-pointer" aria-label="Especialista anterior">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                </button>
+                <button type="button" onclick="changeTeamSlide(1)" class="w-11 h-11 rounded-full border border-nova-ink/20 hover:bg-nova-ink hover:text-white transition-colors flex items-center justify-center cursor-pointer" aria-label="Siguiente especialista">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 8. BOTTOM FULL-BLEED CTA BANNER ==================== -->
+  <section class="relative min-h-[72vh] sm:min-h-[82vh] flex items-end overflow-hidden bg-nova-charcoal text-white">
+    <div class="absolute inset-0 z-0">
+      <img src="{{ cta_img }}" alt="Sonrisa saludable en {{ clinic_name }}" loading="lazy" decoding="async" class="w-full h-full object-cover object-center"/>
+      <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-black/20"></div>
+    </div>
+
+    <div class="relative z-10 max-w-[1440px] w-full mx-auto px-5 sm:px-8 lg:px-12 py-16 sm:py-24">
+      <div class="max-w-3xl space-y-6 reveal-up">
+        <h2 class="text-4xl sm:text-6xl lg:text-[4.8rem] font-normal tracking-[-0.03em] leading-[1.04]">
+          {{ web.cta_titular or 'Vive la odontología,' }}
+          {% if not web.cta_titular %}
+          <span class="font-editorial-italic text-[1.1em]">redefinida.</span>
+          {% endif %}
+        </h2>
+        <p class="text-sm sm:text-base text-white/85 font-light max-w-md leading-relaxed">
+          {{ web.cta_subtitulo or ('Da el primer paso hacia una sonrisa más sana y segura en ' ~ clinic_city ~ '. Reserva hoy tu primera consulta.') }}
+        </p>
+        <div class="pt-2">
+          <button type="button" onclick="openBookingModal()" class="text-sm sm:text-base font-medium tracking-wide text-white hover:opacity-75 transition-opacity cursor-pointer">
+            ( Pedir Cita )
+          </button>
+        </div>
       </div>
     </div>
   </section>
 
 </main>
 
-<!-- ==================== FOOTER ==================== -->
-<footer class="bg-[#050811] border-t border-sky-500/10 py-12 text-slate-400 text-xs">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-center justify-between gap-6">
-    <div class="flex items-center gap-3">
-      {% if ig.avatar_url or ig.avatar %}
-      <img src="{{ ig.avatar_url or ig.avatar }}" alt="{{ negocio.nombre }}" class="w-6 h-6 rounded-lg object-cover"/>
-      {% endif %}
-      <span class="font-bold text-white text-sm">{{ negocio.nombre }}</span>
-      <span>• {{ negocio.ciudad }}</span>
+<!-- ==================== 9. FOOTER (WHITE EDITORIAL) ==================== -->
+<footer id="contacto" class="bg-white pt-16 sm:pt-24 pb-24 md:pb-12 border-t border-black/5">
+  <div class="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 pb-16 border-b border-black/10">
+      <!-- Oversized Brand Wordmark -->
+      <div class="lg:col-span-6 flex flex-col justify-between gap-4">
+        <a href="#inicio" class="text-3xl sm:text-5xl lg:text-6xl font-medium tracking-[-0.03em] uppercase text-nova-ink leading-none break-words">
+          {{ clinic_name }}
+        </a>
+        <p class="text-sm text-nova-muted">
+          {{ web.tagline_footer or 'Excelencia en cada sonrisa.' }}
+        </p>
+      </div>
+
+      <!-- Menu Column -->
+      <div class="lg:col-span-2 lg:col-start-8 space-y-4">
+        <span class="text-xs font-medium text-nova-muted uppercase tracking-wider block">Menú</span>
+        <ul class="space-y-2.5 text-sm text-nova-ink">
+          <li><a href="#nosotros" class="nova-link">Nosotros</a></li>
+          <li><a href="#servicios" class="nova-link">Tratamientos</a></li>
+          <li><a href="#por-que" class="nova-link">¿Por qué nosotros?</a></li>
+          <li><a href="#testimonios" class="nova-link">Testimonios</a></li>
+          <li><a href="#equipo" class="nova-link">Equipo</a></li>
+        </ul>
+      </div>
+
+      <!-- Contact Column -->
+      <div class="lg:col-span-3 space-y-4">
+        <span class="text-xs font-medium text-nova-muted uppercase tracking-wider block">Contacto</span>
+        <ul class="space-y-2.5 text-sm text-nova-ink">
+          {% if negocio.email %}
+          <li><a href="mailto:{{ negocio.email }}" class="nova-link break-all">{{ negocio.email }}</a></li>
+          {% endif %}
+          {% if negocio.telefono %}
+          <li><a href="tel:{{ negocio.telefono }}" class="nova-link font-medium">{{ negocio.telefono }}</a></li>
+          {% endif %}
+          <li class="text-nova-muted">
+            {{ negocio.direccion or ('Centro de ' ~ clinic_city) }}{% if negocio.codigo_postal %}, {{ negocio.codigo_postal }}{% endif %} {{ clinic_city }}
+          </li>
+          <li class="text-xs text-nova-muted">{{ negocio.horario or 'Lunes a Viernes: 09:30 – 20:00' }}</li>
+          <li class="pt-1 flex flex-wrap gap-4 text-xs font-medium">
+            {% if negocio.google_maps_url %}
+            <a href="{{ negocio.google_maps_url }}" target="_blank" rel="noopener" class="underline underline-offset-4 decoration-black/25 hover:decoration-black">Cómo llegar</a>
+            {% endif %}
+            {% if negocio.instagram_url %}
+            <a href="{{ negocio.instagram_url }}" target="_blank" rel="noopener" class="underline underline-offset-4 decoration-black/25 hover:decoration-black">Instagram</a>
+            {% endif %}
+          </li>
+        </ul>
+      </div>
     </div>
 
-    <div class="flex flex-wrap gap-6 text-slate-400">
-      <a href="#inicio" class="hover:text-white transition-colors">Inicio</a>
-      <a href="#especialidades" class="hover:text-white transition-colors">Especialidades</a>
-      <a href="#instalaciones" class="hover:text-white transition-colors">Instalaciones</a>
-      <a href="#contacto" class="hover:text-white transition-colors">Contacto</a>
-    </div>
-
-    <div>
-      <span>© {{ negocio.nombre }}. Centro Sanitario Acreditado.</span>
+    <!-- Bottom Legal Bar -->
+    <div class="pt-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-nova-muted">
+      <div>© 2026 {{ clinic_name }}. Todos los derechos reservados.</div>
+      <div class="flex items-center gap-6">
+        <button type="button" onclick="openBookingModal()" class="text-nova-ink font-medium hover:opacity-70 cursor-pointer">( Pedir Cita )</button>
+        {% if negocio.whatsapp_url %}
+        <a href="{{ negocio.whatsapp_url }}" target="_blank" rel="noopener" class="hover:text-nova-ink transition-colors">WhatsApp Directo</a>
+        {% endif %}
+      </div>
     </div>
   </div>
 </footer>
 
-<!-- ==================== BARRA MÓVIL INFERIOR FIJA ==================== -->
-<div class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#080D1A]/95 backdrop-blur-lg border-t border-sky-500/20 px-4 py-3 flex items-center gap-3" style="padding-bottom: max(0.75rem, var(--sab, env(safe-area-inset-bottom, 0px)));">
-  <a href="{{ negocio.whatsapp_url or '#contacto' }}" target="_blank" rel="noopener" class="flex-1 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-lg">
-    <span class="material-symbols-outlined text-base">chat</span>
-    <span>Pedir Cita WhatsApp</span>
-  </a>
+<!-- Mobile Floating Bar -->
+<div class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-nova-charcoal/95 backdrop-blur-lg border-t border-white/10 px-4 py-3 flex items-center gap-3" style="padding-bottom: max(0.75rem, var(--sab, env(safe-area-inset-bottom, 0px)));">
+  <button type="button" onclick="openBookingModal()" class="flex-1 py-3 rounded-full bg-white text-nova-ink font-semibold text-xs tracking-wide">
+    ( Pedir Cita )
+  </button>
   {% if negocio.telefono %}
-  <a href="tel:{{ negocio.telefono }}" class="px-4 py-3 rounded-xl bg-white/10 text-slate-200 font-bold text-xs flex items-center justify-center gap-1">
-    <span class="material-symbols-outlined text-base">call</span>
-    <span>Llamar</span>
+  <a href="tel:{{ negocio.telefono }}" class="px-5 py-3 rounded-full border border-white/25 text-white font-medium text-xs">
+    Llamar
   </a>
   {% endif %}
 </div>
 
-<!-- ==================== LIGHTBOX MODAL ==================== -->
-<div id="lightbox-modal" class="fixed inset-0 z-50 bg-black/90 backdrop-blur-xl hidden flex items-center justify-center p-4" onclick="closeLightbox()">
-  <button class="absolute top-6 right-6 text-white/80 hover:text-white p-2 rounded-full bg-white/10" onclick="closeLightbox()">
-    <span class="material-symbols-outlined text-2xl">close</span>
-  </button>
-  <img id="lightbox-img" src="" alt="Vista ampliada" class="max-w-full max-h-[85vh] rounded-2xl object-contain shadow-2xl" onclick="event.stopPropagation()"/>
-</div>
+<!-- ==================== 10. MULTI-STEP BOOKING MODAL (NATIVE DIALOG) ==================== -->
+<dialog id="booking-modal" class="nova-modal" aria-labelledby="booking-modal-title">
+  <div class="bg-nova-slate text-white rounded-3xl overflow-hidden shadow-2xl border border-white/10 max-h-[90dvh] flex flex-col">
+    <!-- Modal Header -->
+    <div class="px-6 sm:px-10 py-6 border-b border-white/10 flex items-center justify-between gap-4 shrink-0">
+      <h2 id="booking-modal-title" class="text-2xl sm:text-3xl font-normal tracking-tight">
+        Pedir <span class="font-editorial-italic text-[1.15em]">Cita</span>
+      </h2>
+      <button type="button" onclick="closeBookingModal()" class="w-10 h-10 rounded-full border border-white/20 hover:bg-white hover:text-nova-ink transition-colors flex items-center justify-center cursor-pointer" aria-label="Cerrar ventana de cita">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <!-- Modal Body: Sidebar + Steps -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 overflow-y-auto flex-1">
+      <!-- Progress Sidebar -->
+      <aside class="lg:col-span-3 px-6 sm:px-8 py-6 border-b lg:border-b-0 lg:border-r border-white/10 flex lg:flex-col gap-4 lg:gap-6 text-xs">
+        <div id="step-ind-1" class="flex items-center gap-2.5 text-white font-medium">
+          <span class="w-6 h-6 rounded-full border border-white flex items-center justify-center text-[11px]">01</span>
+          <span>Tratamiento</span>
+        </div>
+        <div id="step-ind-2" class="flex items-center gap-2.5 text-white/45">
+          <span class="w-6 h-6 rounded-full border border-white/30 flex items-center justify-center text-[11px]">02</span>
+          <span>Tus datos</span>
+        </div>
+        <div id="step-ind-3" class="flex items-center gap-2.5 text-white/45">
+          <span class="w-6 h-6 rounded-full border border-white/30 flex items-center justify-center text-[11px]">03</span>
+          <span>Confirmación</span>
+        </div>
+      </aside>
+
+      <!-- Step Content -->
+      <div class="lg:col-span-9 p-6 sm:p-10">
+        <!-- STEP 1: Service & Doctor -->
+        <div id="booking-step-1" class="space-y-7">
+          <div>
+            <p class="text-xs uppercase tracking-wider text-white/60 mb-3">1. Selecciona el tratamiento</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5" id="modal-services-grid">
+              {% for s in servicios_list[:9] %}
+              {% set s_lbl = s.nombre or 'Consulta General' %}
+              <button type="button" class="svc-chip text-left px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-xs sm:text-[13px] transition-all flex items-center gap-2.5 cursor-pointer" data-service="{{ s_lbl }}" onclick="selectBookingService(this)">
+                {% if s.imagen %}
+                <img src="{{ s.imagen }}" alt="" class="w-7 h-7 rounded-lg object-cover shrink-0"/>
+                {% endif %}
+                <span class="truncate">{{ s_lbl }}</span>
+              </button>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div>
+            <p class="text-xs uppercase tracking-wider text-white/60 mb-3">2. Elige especialista (opcional)</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5" id="modal-doctors-grid">
+              <button type="button" class="doc-chip text-left px-3.5 py-2.5 rounded-xl bg-white text-nova-ink border border-white text-xs sm:text-[13px] font-medium transition-all flex items-center gap-2.5 cursor-pointer" data-doctor="Primer especialista disponible" onclick="selectBookingDoctor(this)">
+                <span class="w-7 h-7 rounded-full bg-nova-ink/10 flex items-center justify-center text-[10px] font-bold shrink-0">✓</span>
+                <span class="truncate">Sin preferencia</span>
+              </button>
+              {% for doc in equipo_list[:5] %}
+              {% set d_full = (doc.prefijo or 'Dr.') ~ ' ' ~ (doc.nombre or 'Especialista') %}
+              <button type="button" class="doc-chip text-left px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-xs sm:text-[13px] transition-all flex items-center gap-2.5 cursor-pointer" data-doctor="{{ d_full }}" onclick="selectBookingDoctor(this)">
+                {% if doc.imagen %}
+                <img src="{{ doc.imagen }}" alt="" class="w-7 h-7 rounded-full object-cover object-top shrink-0"/>
+                {% endif %}
+                <span class="truncate">{{ d_full }}</span>
+              </button>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="flex justify-end pt-4 border-t border-white/10">
+            <button id="btn-to-step-2" type="button" onclick="goBookingStep(2)" class="px-6 py-3 rounded-full bg-white text-nova-ink font-medium text-xs sm:text-sm hover:bg-white/90 transition-colors cursor-pointer">
+              ( Siguiente )
+            </button>
+          </div>
+        </div>
+
+        <!-- STEP 2: Contact Details -->
+        <div id="booking-step-2" class="hidden space-y-6">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label for="bk-name" class="block text-xs text-white/70 mb-1.5">Nombre completo *</label>
+              <input id="bk-name" type="text" required placeholder="Ej. Laura García" class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/15 text-sm text-white placeholder-white/40 focus:outline-none focus:border-white"/>
+            </div>
+            <div>
+              <label for="bk-phone" class="block text-xs text-white/70 mb-1.5">Teléfono móvil *</label>
+              <input id="bk-phone" type="tel" required placeholder="Ej. 612 345 678" class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/15 text-sm text-white placeholder-white/40 focus:outline-none focus:border-white"/>
+            </div>
+            <div>
+              <label for="bk-email" class="block text-xs text-white/70 mb-1.5">Correo electrónico</label>
+              <input id="bk-email" type="email" placeholder="laura@correo.es" class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/15 text-sm text-white placeholder-white/40 focus:outline-none focus:border-white"/>
+            </div>
+          </div>
+
+          <div>
+            <label for="bk-notes" class="block text-xs text-white/70 mb-1.5">Preferencia de horario o comentario</label>
+            <textarea id="bk-notes" rows="3" placeholder="Ej. Prefiero mañanas o tardes a partir de las 17:00..." class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/15 text-sm text-white placeholder-white/40 focus:outline-none focus:border-white resize-none"></textarea>
+          </div>
+
+          <p id="bk-error" class="hidden text-xs text-amber-300">Por favor, indica tu nombre y teléfono para continuar.</p>
+
+          <div class="flex items-center justify-between pt-4 border-t border-white/10">
+            <button type="button" onclick="goBookingStep(1)" class="text-xs sm:text-sm text-white/75 hover:text-white cursor-pointer">
+              ( Atrás )
+            </button>
+            <button type="button" onclick="confirmBookingSummary()" class="px-6 py-3 rounded-full bg-white text-nova-ink font-medium text-xs sm:text-sm hover:bg-white/90 transition-colors cursor-pointer">
+              ( Siguiente )
+            </button>
+          </div>
+        </div>
+
+        <!-- STEP 3: Confirmation -->
+        <div id="booking-step-3" class="hidden space-y-6">
+          <div class="space-y-2">
+            <span class="inline-flex items-center gap-2 text-xs text-emerald-300 font-medium">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              Solicitud preparada
+            </span>
+            <h3 class="text-2xl font-normal">¡Gracias, <span id="sum-name" class="font-editorial-italic text-[1.15em]"></span>!</h3>
+            <p class="text-sm text-white/75">Revisa el resumen de tu cita en {{ clinic_name }} y confírmala al instante por WhatsApp o teléfono.</p>
+          </div>
+
+          <div class="rounded-2xl bg-white/10 border border-white/10 p-5 space-y-2.5 text-sm">
+            <div class="flex justify-between gap-4"><span class="text-white/60">Tratamiento</span><span id="sum-service" class="font-medium text-right"></span></div>
+            <div class="flex justify-between gap-4"><span class="text-white/60">Especialista</span><span id="sum-doctor" class="font-medium text-right"></span></div>
+            <div class="flex justify-between gap-4"><span class="text-white/60">Teléfono</span><span id="sum-phone" class="font-medium text-right"></span></div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-center gap-3 pt-2">
+            <a id="sum-wa-link" href="{{ negocio.whatsapp_url or '#contacto' }}" target="_blank" rel="noopener" class="w-full sm:flex-1 py-3.5 px-6 rounded-full bg-white text-nova-ink font-semibold text-sm text-center hover:bg-white/90 transition-colors">
+              Confirmar cita por WhatsApp
+            </a>
+            {% if negocio.telefono %}
+            <a href="tel:{{ negocio.telefono }}" class="w-full sm:w-auto py-3.5 px-6 rounded-full border border-white/25 text-white text-sm text-center hover:bg-white/10 transition-colors">
+              Llamar {{ negocio.telefono }}
+            </a>
+            {% endif %}
+          </div>
+
+          <div class="pt-2">
+            <button type="button" onclick="goBookingStep(2)" class="text-xs text-white/65 hover:text-white cursor-pointer">( Editar datos )</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>
 
 <script>
-  const menuBtn = document.getElementById('mobile-menu-btn');
-  const closeBtn = document.getElementById('close-menu-btn');
-  const mobileMenu = document.getElementById('mobile-menu');
-
-  if (menuBtn && mobileMenu) {
-    menuBtn.addEventListener('click', () => mobileMenu.classList.remove('hidden'));
-  }
-  if (closeBtn && mobileMenu) {
-    closeBtn.addEventListener('click', () => mobileMenu.classList.add('hidden'));
-  }
-  document.querySelectorAll('.mobile-nav-link').forEach(link => {
-    link.addEventListener('click', () => mobileMenu.classList.add('hidden'));
-  });
-
-  function openLightbox(url) {
-    const modal = document.getElementById('lightbox-modal');
-    const img = document.getElementById('lightbox-img');
-    if (modal && img) {
-      img.src = url;
-      modal.classList.remove('hidden');
+  // Sticky Header scroll state
+  const novaHeader = document.getElementById('nova-header');
+  function updateHeaderScroll() {
+    if (!novaHeader) return;
+    if (window.scrollY > 40) {
+      novaHeader.classList.add('is-scrolled');
+    } else {
+      novaHeader.classList.remove('is-scrolled');
     }
   }
-  function closeLightbox() {
-    const modal = document.getElementById('lightbox-modal');
-    if (modal) modal.classList.add('hidden');
+  window.addEventListener('scroll', updateHeaderScroll, { passive: true });
+  updateHeaderScroll();
+
+  // Mobile Menu
+  const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+  const closeMenuBtn = document.getElementById('close-menu-btn');
+  const mobileMenu = document.getElementById('mobile-menu');
+  function closeMobileMenu() {
+    if (mobileMenu) mobileMenu.classList.add('hidden');
+  }
+  if (mobileMenuBtn && mobileMenu) {
+    mobileMenuBtn.addEventListener('click', () => mobileMenu.classList.remove('hidden'));
+  }
+  if (closeMenuBtn) {
+    closeMenuBtn.addEventListener('click', closeMobileMenu);
+  }
+  document.querySelectorAll('.mobile-nav-link').forEach(a => a.addEventListener('click', closeMobileMenu));
+
+  // Team Carousel
+  let currentTeamSlide = 0;
+  const teamSlides = Array.from(document.querySelectorAll('.team-slide'));
+  function changeTeamSlide(delta) {
+    if (!teamSlides.length) return;
+    teamSlides[currentTeamSlide].classList.add('hidden');
+    currentTeamSlide = (currentTeamSlide + delta + teamSlides.length) % teamSlides.length;
+    teamSlides[currentTeamSlide].classList.remove('hidden');
+  }
+
+  // Reveal on scroll
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(e => {
+        if (e.isIntersecting) {
+          e.target.classList.add('is-visible');
+          io.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.12 });
+    document.querySelectorAll('.reveal-up').forEach(el => io.observe(el));
+  } else {
+    document.querySelectorAll('.reveal-up').forEach(el => el.classList.add('is-visible'));
+  }
+
+  // Multi-Step Booking Modal
+  const bookingModal = document.getElementById('booking-modal');
+  const bookingState = {
+    service: '{{ (servicios_list[0].nombre if servicios_list else "Primera Valoración")|replace("'", "") }}',
+    doctor: 'Primer especialista disponible'
+  };
+
+  function selectBookingService(btn) {
+    document.querySelectorAll('.svc-chip').forEach(el => {
+      el.classList.remove('bg-white', 'text-nova-ink', 'border-white', 'font-medium');
+      el.classList.add('bg-white/10', 'text-white', 'border-white/10');
+    });
+    btn.classList.remove('bg-white/10', 'text-white', 'border-white/10');
+    btn.classList.add('bg-white', 'text-nova-ink', 'border-white', 'font-medium');
+    bookingState.service = btn.getAttribute('data-service') || bookingState.service;
+  }
+
+  function selectBookingDoctor(btn) {
+    document.querySelectorAll('.doc-chip').forEach(el => {
+      el.classList.remove('bg-white', 'text-nova-ink', 'border-white', 'font-medium');
+      el.classList.add('bg-white/10', 'text-white', 'border-white/10');
+    });
+    btn.classList.remove('bg-white/10', 'text-white', 'border-white/10');
+    btn.classList.add('bg-white', 'text-nova-ink', 'border-white', 'font-medium');
+    bookingState.doctor = btn.getAttribute('data-doctor') || bookingState.doctor;
+  }
+
+  function goBookingStep(step) {
+    [1, 2, 3].forEach(n => {
+      const panel = document.getElementById('booking-step-' + n);
+      const ind = document.getElementById('step-ind-' + n);
+      if (panel) panel.classList.toggle('hidden', n !== step);
+      if (ind) {
+        ind.classList.toggle('text-white', n === step);
+        ind.classList.toggle('font-medium', n === step);
+        ind.classList.toggle('text-white/45', n !== step);
+      }
+    });
+  }
+
+  function openBookingModal(preService, preDoctor) {
+    if (preService) {
+      const matchSvc = Array.from(document.querySelectorAll('.svc-chip')).find(b => b.getAttribute('data-service') === preService);
+      if (matchSvc) selectBookingService(matchSvc);
+    } else {
+      const firstSvc = document.querySelector('.svc-chip');
+      if (firstSvc && !document.querySelector('.svc-chip.bg-white')) selectBookingService(firstSvc);
+    }
+    if (preDoctor) {
+      const matchDoc = Array.from(document.querySelectorAll('.doc-chip')).find(b => b.getAttribute('data-doctor') === preDoctor);
+      if (matchDoc) selectBookingDoctor(matchDoc);
+    }
+    goBookingStep(1);
+    if (bookingModal && typeof bookingModal.showModal === 'function') {
+      bookingModal.showModal();
+    }
+  }
+
+  function closeBookingModal() {
+    if (bookingModal && bookingModal.open) bookingModal.close();
+  }
+
+  // Light-dismiss backdrop click
+  if (bookingModal) {
+    bookingModal.addEventListener('click', (e) => {
+      if (e.target === bookingModal) closeBookingModal();
+    });
+  }
+
+  function confirmBookingSummary() {
+    const name = (document.getElementById('bk-name')?.value || '').trim();
+    const phone = (document.getElementById('bk-phone')?.value || '').trim();
+    const notes = (document.getElementById('bk-notes')?.value || '').trim();
+    const err = document.getElementById('bk-error');
+    if (!name || !phone) {
+      if (err) err.classList.remove('hidden');
+      return;
+    }
+    if (err) err.classList.add('hidden');
+    document.getElementById('sum-name').textContent = name;
+    document.getElementById('sum-service').textContent = bookingState.service;
+    document.getElementById('sum-doctor').textContent = bookingState.doctor;
+    document.getElementById('sum-phone').textContent = phone;
+
+    const baseWa = '{{ negocio.whatsapp_url or "" }}';
+    const waLink = document.getElementById('sum-wa-link');
+    if (waLink && baseWa.indexOf('api.whatsapp.com/send') !== -1) {
+      try {
+        const u = new URL(baseWa);
+        const msg = 'Hola equipo de {{ clinic_name|replace("'", "") }}, soy ' + name + ' (' + phone + '). Me gustaría pedir cita para: ' + bookingState.service + ' con ' + bookingState.doctor + (notes ? '. Notas: ' + notes : '.');
+        u.searchParams.set('text', msg);
+        waLink.href = u.toString();
+      } catch(e) {}
+    }
+    goBookingStep(3);
   }
 </script>
 

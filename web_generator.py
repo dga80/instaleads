@@ -531,19 +531,67 @@ def generar_servicios_inteligentes_categoria(
     elif any(k in text_corpus for k in ["dent", "clinic", "odont", "fisio", "podolog", "salud", "medic", "veterinar"]):
         servicios = [
             {
-                "nombre": "1ª Visita & Diagnóstico Digital 3D",
-                "descripcion": "Exploración exhaustiva con escaneado digital y plan terapéutico individualizado.",
-                "precio_o_duracion": "1ª Cita sin compromiso"
+                "nombre": "Estética dental",
+                "nombre_normal": "Estética",
+                "nombre_cursiva": "dental",
+                "descripcion": "Diseño digital de sonrisa y restauraciones mínimamente invasivas con acabados 100% naturales.",
+                "precio_o_duracion": "1ª valoración sin compromiso"
             },
             {
-                "nombre": "Higiene Avanzada & Profilaxis",
-                "descripcion": "Tratamiento preventivo con tecnología ultrasónica sin molestias para encías sanas.",
-                "precio_o_duracion": "Tarifa regulada"
+                "nombre": "Carillas dentales",
+                "nombre_normal": "Carillas",
+                "nombre_cursiva": "dentales",
+                "descripcion": "Láminas ultrafinas de porcelana y composite de alta estética para armonizar color y forma.",
+                "precio_o_duracion": "Estudio digital 3D"
             },
             {
-                "nombre": "Tratamientos Avanzados & Rehabilitación",
-                "descripcion": "Intervenciones con mínima invasión y la tecnología clínica más puntera.",
-                "precio_o_duracion": "Financiación disponible"
+                "nombre": "Extracción de muelas del juicio",
+                "nombre_normal": "Muelas del",
+                "nombre_cursiva": "juicio",
+                "descripcion": "Cirugía atraumática con anestesia indolora y seguimiento postoperatorio cercano.",
+                "precio_o_duracion": "Protocolo indoloro"
+            },
+            {
+                "nombre": "Implantología avanzada",
+                "nombre_normal": "Implantología",
+                "nombre_cursiva": "avanzada",
+                "descripcion": "Implantes de titanio biocompatibles guiados por ordenador para recuperar función y estética.",
+                "precio_o_duracion": "Financiación a medida"
+            },
+            {
+                "nombre": "Ortodoncia invisible",
+                "nombre_normal": "Ortodoncia",
+                "nombre_cursiva": "invisible",
+                "descripcion": "Alineadores transparentes removibles diseñados en 3D para corregir tu sonrisa con discreción.",
+                "precio_o_duracion": "Escáner intraoral 3D"
+            },
+            {
+                "nombre": "Higiene profesional",
+                "nombre_normal": "Higiene",
+                "nombre_cursiva": "profesional",
+                "descripcion": "Profilaxis ultrasónica y pulido con aeropulidor para encías sanas y prevención continua.",
+                "precio_o_duracion": "Sesión 45 min"
+            },
+            {
+                "nombre": "Blanqueamiento dental",
+                "nombre_normal": "Blanqueamiento",
+                "nombre_cursiva": "dental",
+                "descripcion": "Aclaramiento clínico combinado seguro para el esmalte con luminosidad inmediata y natural.",
+                "precio_o_duracion": "Resultados desde 1ª sesión"
+            },
+            {
+                "nombre": "Cirugía oral",
+                "nombre_normal": "Cirugía",
+                "nombre_cursiva": "oral",
+                "descripcion": "Intervenciones periodontales y regeneración ósea con microscopía y mínima invasión.",
+                "precio_o_duracion": "Equipo especialista"
+            },
+            {
+                "nombre": "Ortodoncia estética",
+                "nombre_normal": "Ortodoncia",
+                "nombre_cursiva": "estética",
+                "descripcion": "Brackets estéticos de zafiro y ortodoncia interceptiva infantil y juvenil a medida.",
+                "precio_o_duracion": "Plan personalizado"
             }
         ]
 
@@ -610,6 +658,200 @@ def generar_servicios_inteligentes_categoria(
 
     return servicios
 
+DENTAL_EDITORIAL_STOCK = {
+    "hero": "https://images.unsplash.com/photo-1520813792240-56fc4a3765a7?w=1600&auto=format&fit=crop&q=85",
+    "about": "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=900&auto=format&fit=crop&q=85",
+    "cta": "https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?w=1600&auto=format&fit=crop&q=85",
+    "why_us": [
+        "https://images.unsplash.com/photo-1606811841689-23dfddce3e95?w=1000&auto=format&fit=crop&q=85",
+        "https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?w=1000&auto=format&fit=crop&q=85",
+        "https://images.unsplash.com/photo-1629909613654-28e377c37b09?w=1000&auto=format&fit=crop&q=85",
+        "https://images.unsplash.com/photo-1588776813677-77aaf5595b83?w=1000&auto=format&fit=crop&q=85",
+    ],
+    "testimonial_photos": [
+        "https://images.unsplash.com/photo-1606811841689-23dfddce3e95?w=1000&auto=format&fit=crop&q=85",
+        "https://images.unsplash.com/photo-1609840114035-3c981b782dfe?w=800&auto=format&fit=crop&q=85",
+    ],
+    "team": [
+        "https://images.unsplash.com/photo-1594824476967-48c8b964273f?w=800&auto=format&fit=crop&q=85",
+        "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=800&auto=format&fit=crop&q=85",
+        "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=800&auto=format&fit=crop&q=85",
+        "https://images.unsplash.com/photo-1588776813677-77aaf5595b83?w=800&auto=format&fit=crop&q=85",
+        "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=800&auto=format&fit=crop&q=85",
+    ],
+    "avatars": [
+        "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=240&auto=format&fit=crop&q=80",
+        "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=240&auto=format&fit=crop&q=80",
+        "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=240&auto=format&fit=crop&q=80",
+        "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=240&auto=format&fit=crop&q=80",
+        "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=240&auto=format&fit=crop&q=80",
+    ],
+    "treatments": [
+        "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=600&auto=format&fit=crop&q=80",
+        "https://images.unsplash.com/photo-1606811971618-4486d14f3f99?w=600&auto=format&fit=crop&q=80",
+        "https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?w=600&auto=format&fit=crop&q=80",
+        "https://images.unsplash.com/photo-1606811841689-23dfddce3e95?w=600&auto=format&fit=crop&q=80",
+        "https://images.unsplash.com/photo-1609840114035-3c981b782dfe?w=600&auto=format&fit=crop&q=80",
+        "https://images.unsplash.com/photo-1629909613654-28e377c37b09?w=600&auto=format&fit=crop&q=80",
+        "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=600&auto=format&fit=crop&q=80",
+        "https://images.unsplash.com/photo-1588776813677-77aaf5595b83?w=600&auto=format&fit=crop&q=80",
+        "https://images.unsplash.com/photo-1598256989800-fe5f95da9787?w=600&auto=format&fit=crop&q=80",
+    ],
+}
+
+
+def _es_clinica_dental(categoria: str = "", nombre: str = "", subnicho: str = "", plantilla: str = "") -> bool:
+    if plantilla in ("clinical_trust", "dental_nova", "clinica_dental", "fresh_clinical"):
+        return True
+    corpus = f"{categoria} {nombre} {subnicho}".lower()
+    return any(k in corpus for k in ["dental", "dentist", "odont", "ortodon", "implant", "sonrisa", "bucodental"])
+
+
+def _generar_datos_dentales_fallback(nombre: str, ciudad: str, ig_bio: str = "", web_info: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Genera contenido editorial completo en español estilo Nova Dental adaptado a cada clínica."""
+    web_info = web_info or {}
+    seed = int(hashlib.md5(f"{nombre}-{ciudad}".encode("utf-8")).hexdigest()[:8], 16)
+
+    doctores_pool = [
+        {
+            "prefijo": "Dra.",
+            "nombre": "Elena Morales",
+            "cargo": "Directora Médica & Estética Dental",
+            "especialidades": ["Estética dental", "Carillas de porcelana", "Diseño de sonrisa"],
+            "bio": f"Licenciada en Odontología con máster en Estética y Rehabilitación Oral. En {nombre} lidera cada plan de tratamiento combinando precisión digital y naturalidad.",
+        },
+        {
+            "prefijo": "Dr.",
+            "nombre": "Marcos Navarro",
+            "cargo": "Especialista en Implantología & Cirugía Oral",
+            "especialidades": ["Implantología guiada", "Cirugía oral", "Regeneración ósea"],
+            "bio": f"Más de 12 años de experiencia en cirugía mínimamente invasiva e implantes de carga inmediata. Enfoque tranquilo y transparente en cada intervención en {ciudad}.",
+        },
+        {
+            "prefijo": "Dra.",
+            "nombre": "Sofía Serrano",
+            "cargo": "Especialista en Ortodoncia Invisible",
+            "especialidades": ["Ortodoncia invisible", "Ortodoncia estética", "Ortopedia infantil"],
+            "bio": "Certificada en alineadores transparentes y planificación 3D. Diseña tratamientos discretos y cómodos adaptados al ritmo de vida de adultos, jóvenes y niños.",
+        },
+        {
+            "prefijo": "Dr.",
+            "nombre": "Javier Delgado",
+            "cargo": "Especialista en Endodoncia & Conservadora",
+            "especialidades": ["Endodoncia microscópica", "Odontología conservadora", "Urgencias dentales"],
+            "bio": "Dedicado a preservar la estructura natural del diente mediante microscopía clínica y técnicas indoloras de máxima precisión.",
+        },
+        {
+            "prefijo": "Dra.",
+            "nombre": "Carmen Vidal",
+            "cargo": "Periodoncia & Odontología Preventiva",
+            "especialidades": ["Periodoncia", "Higiene avanzada", "Mantenimiento bucodental"],
+            "bio": f"Acompaña a cada paciente de {nombre} en el cuidado integral de sus encías y la prevención a largo plazo con protocolos suaves y personalizados.",
+        },
+    ]
+    # Rotar sutilmente según el cliente para variedad natural
+    rot = seed % len(doctores_pool)
+    equipo = []
+    for idx in range(len(doctores_pool)):
+        doc = dict(doctores_pool[(idx + rot) % len(doctores_pool)])
+        doc["imagen"] = DENTAL_EDITORIAL_STOCK["team"][idx % len(DENTAL_EDITORIAL_STOCK["team"])]
+        equipo.append(doc)
+
+    testimonios_pool = [
+        {
+            "nombre": "Lucía Gómez",
+            "tratamiento": "Implantología avanzada",
+            "puntuacion": 5.0,
+            "texto": f"Desde la primera visita en {nombre} me sentí escuchada y tranquila. Me explicaron el estudio 3D paso a paso y el resultado ha superado todas mis expectativas.",
+        },
+        {
+            "nombre": "Carlos Martín",
+            "tratamiento": "Cirugía oral",
+            "puntuacion": 5.0,
+            "texto": "Tenía mucho respeto a ir al dentista y la experiencia fue totalmente indolora. Un equipo humano cercano, puntual y con unas instalaciones impecables.",
+        },
+        {
+            "nombre": "Marta Domínguez",
+            "tratamiento": "Muelas del juicio",
+            "puntuacion": 4.9,
+            "texto": f"Rápidos, cuidadosos y muy pendientes de mi recuperación. Sin duda mi clínica dental de confianza en {ciudad}.",
+        },
+        {
+            "nombre": "Alejandro Ruiz",
+            "tratamiento": "Carillas dentales",
+            "puntuacion": 5.0,
+            "texto": "Buscaba un resultado natural y armónico, nada artificial. El diseño previo me dio muchísima seguridad y hoy no paro de sonreír.",
+        },
+        {
+            "nombre": "Paula Sánchez",
+            "tratamiento": "Ortodoncia invisible",
+            "puntuacion": 5.0,
+            "texto": "Todo facilidades con las revisiones y el seguimiento digital. Se nota cuando un equipo cuida cada detalle del paciente.",
+        },
+    ]
+    testimonios = []
+    for idx, t in enumerate(testimonios_pool):
+        item = dict(t)
+        item["avatar"] = DENTAL_EDITORIAL_STOCK["avatars"][idx % len(DENTAL_EDITORIAL_STOCK["avatars"])]
+        testimonios.append(item)
+
+    por_que_nosotros = [
+        {
+            "numero": "(01)",
+            "titulo": "Profesionales con experiencia",
+            "etiqueta": "(Precisión y Confianza)",
+            "descripcion": f"Nuestro equipo colegiado en {ciudad} se forma de manera continua para ofrecer tratamientos basados en evidencia clínica, criterio honesto y manos expertas.",
+            "imagen": DENTAL_EDITORIAL_STOCK["why_us"][0],
+        },
+        {
+            "numero": "(02)",
+            "titulo": "Tecnología de vanguardia",
+            "etiqueta": "(Diagnóstico Digital 3D)",
+            "descripcion": "Trabajamos con escáner intraoral 3D, radiología digital de baja radiación y planificación guiada para lograr procedimientos más rápidos, precisos y cómodos.",
+            "imagen": DENTAL_EDITORIAL_STOCK["why_us"][1],
+        },
+        {
+            "numero": "(03)",
+            "titulo": "Cuidado enfocado en tu confort",
+            "etiqueta": "(Sonrisas sin Miedo)",
+            "descripcion": "Diseñamos cada visita sin prisas, con protocolos de odontología mínimamente invasiva y un ambiente luminoso pensado para que te sientas como en casa.",
+            "imagen": DENTAL_EDITORIAL_STOCK["why_us"][2],
+        },
+        {
+            "numero": "(04)",
+            "titulo": "Trato centrado en cada persona",
+            "etiqueta": "(Pensado para Ti)",
+            "descripcion": "Cada sonrisa es única. Escuchamos tus objetivos, te presentamos opciones claras con presupuesto cerrado y te acompañamos antes, durante y después.",
+            "imagen": DENTAL_EDITORIAL_STOCK["why_us"][3],
+        },
+    ]
+
+    about_texto = (
+        web_info.get("meta_descripcion")
+        or (web_info.get("parrafos", [""])[0] if web_info.get("parrafos") else "")
+        or ig_bio.strip()
+        or f"Ofrecemos odontología de primer nivel en un espacio cálido y moderno en {ciudad}. Combinamos diagnóstico digital avanzado con un trato cercano para que cada visita sea una experiencia serena y transparente."
+    )
+
+    return {
+        "titular_normal": "Tu sonrisa, nuestro compromiso",
+        "titular_cursiva": "con la excelencia",
+        "about_titular_antes": f"En {nombre}, cuidamos tu salud bucodental con ",
+        "about_titular_cursiva": "odontología de precisión y cercanía",
+        "about_titular_despues": f" en un entorno cálido en {ciudad}.",
+        "about_texto": about_texto[:320],
+        "cta_titular": "Vive la odontología, redefinida.",
+        "cta_subtitulo": f"Da el primer paso hacia una sonrisa más sana y segura en {ciudad}. Reserva hoy tu valoración personalizada.",
+        "tagline_footer": "Excelencia en cada sonrisa.",
+        "por_que_nosotros": por_que_nosotros,
+        "testimonios": testimonios,
+        "equipo": equipo,
+        "about_image_url": DENTAL_EDITORIAL_STOCK["about"],
+        "cta_image_url": DENTAL_EDITORIAL_STOCK["cta"],
+        "testimonial_photos": list(DENTAL_EDITORIAL_STOCK["testimonial_photos"]),
+    }
+
+
 def estructurar_contenido_con_gemini(
     nombre: str,
     categoria: str,
@@ -617,7 +859,9 @@ def estructurar_contenido_con_gemini(
     ig_bio: str,
     ig_posts: list,
     cliente_gemini=None,
-    web_info: Optional[Dict[str, Any]] = None
+    web_info: Optional[Dict[str, Any]] = None,
+    lead: Optional[Dict[str, Any]] = None,
+    plantilla_seleccionada: Optional[str] = None
 ) -> Dict[str, Any]:
     """
     Convierte la identidad de Instagram o la información de la web oficial existente en una arquitectura web completa y persuasiva.
@@ -626,6 +870,15 @@ def estructurar_contenido_con_gemini(
     categoria_clean = limpiar_categoria(categoria)
 
     # Si tenemos cliente Gemini disponible
+    es_dental = _es_clinica_dental(categoria, nombre, "", plantilla_seleccionada or "")
+    lead = lead or {}
+    gmaps_context = ""
+    if lead.get("rating") or lead.get("reviews_count") or lead.get("direccion"):
+        gmaps_context = f"""
+DATOS DE GOOGLE / GOOGLE MAPS:
+- Dirección: {lead.get('direccion', '')} {lead.get('codigo_postal', '')} {ciudad}
+- Valoración Google: {lead.get('rating', '')} ({lead.get('reviews_count', 0)} reseñas)
+"""
     try:
         from gemini_service import generar_con_gemini_cascade
         posts_text = "\n".join([f"- Post {i+1}: {p.get('caption', '')[:100]}" for i, p in enumerate(ig_posts[:6])])
@@ -648,7 +901,81 @@ Este proyecto es una PROPUESTA DE REDISEÑO de su página web oficial actual.
 Debes tomar y respetar los SERVICIOS REALES, color corporativo, textos y especialidades extraídas de su página web oficial para adaptarlos a la nueva arquitectura mobile-first moderna de alta conversión.
 """
 
-        prompt = f"""
+        if es_dental:
+            prompt = f"""
+Actúa como Director Creativo y Copywriter Editorial especializado en clínicas dentales de alto nivel en España (estilo minimalista editorial tipo Nova Dental).
+Usa TODOS los datos reales encontrados en Instagram, su web antigua y Google/Google Maps. Para cualquier dato que falte (tratamientos adicionales hasta completar 9, cuadro médico realista español, testimonios de pacientes locales, textos editoriales), invéntalo de forma coherente, natural y creíble para esta clínica concreta en {ciudad}.
+
+Datos reales del cliente:
+- Nombre de la clínica: {nombre}
+- Categoría: {categoria_clean}
+- Ciudad: {ciudad}
+- Biografía de Instagram: {ig_bio}
+{gmaps_context}{web_context_prompt}
+Publicaciones recientes en Instagram:
+{posts_text}
+
+Devuelve ÚNICAMENTE un JSON válido con esta estructura exacta (todo en español natural de España):
+{{
+  "tema_predeterminado": "light",
+  "arquetipo_diseno": "clinical_trust",
+  "subnicho_cultural": "clinica_dental",
+  "categoria_clean": "Clínica Dental",
+  "titular": "Tu sonrisa, nuestro compromiso con la excelencia",
+  "titular_normal": "Frase inicial del H1 (4-6 palabras, adaptada a la clínica)",
+  "titular_cursiva": "Remate en cursiva serif del H1 (2-3 palabras, ej. 'con la excelencia')",
+  "subtitulo": "Frase serena y persuasiva de máx 20 palabras invitando a pedir cita en {ciudad}.",
+  "about_titular_antes": "Inicio del titular editorial de Sobre Nosotros mencionando {nombre} ",
+  "about_titular_cursiva": "parte central en cursiva serif (4-6 palabras)",
+  "about_titular_despues": " cierre del titular editorial en {ciudad}.",
+  "about_texto": "Párrafo cercano y editorial (máx 45 palabras) basado en su web/IG o adaptado a {nombre}.",
+  "servicios": [
+    {{
+      "nombre": "Nombre completo del tratamiento",
+      "nombre_normal": "Primera parte del título",
+      "nombre_cursiva": "Palabra clave en cursiva serif (opcional)",
+      "descripcion": "Descripción clara y empática (máx 22 palabras).",
+      "precio_o_duracion": "Etiqueta breve (ej. 'Estudio digital 3D', '1ª valoración', 'Sesión 45 min')"
+    }}
+  ],
+  "por_que_nosotros": [
+    {{
+      "numero": "(01)",
+      "titulo": "Título del pilar (3-5 palabras)",
+      "etiqueta": "(Etiqueta entre paréntesis)",
+      "descripcion": "Descripción clara de máx 28 palabras."
+    }}
+  ],
+  "testimonios": [
+    {{
+      "nombre": "Nombre y apellido español realista",
+      "tratamiento": "Tratamiento recibido",
+      "puntuacion": 5.0,
+      "texto": "Reseña natural, breve y creíble de un paciente en {ciudad} (máx 28 palabras)."
+    }}
+  ],
+  "equipo": [
+    {{
+      "prefijo": "Dra. o Dr.",
+      "nombre": "Nombre real si aparece en su web/IG o nombre español realista",
+      "cargo": "Especialidad principal",
+      "especialidades": ["Especialidad 1", "Especialidad 2", "Especialidad 3"],
+      "bio": "Breve biografía clínica cercana (máx 30 palabras)."
+    }}
+  ],
+  "cta_titular": "Vive la odontología, redefinida.",
+  "cta_subtitulo": "Frase breve invitando a reservar primera consulta en {ciudad}.",
+  "tagline_footer": "Frase breve de marca (ej. 'Excelencia en cada sonrisa.')"
+}}
+
+REGLAS:
+- 'servicios' debe tener exactamente 9 tratamientos (priorizando los reales de su web/IG y completando con especialidades dentales habituales).
+- 'por_que_nosotros' debe tener exactamente 4 pilares ((01) a (04)).
+- 'testimonios' debe tener exactamente 5 reseñas realistas.
+- 'equipo' debe tener 5 doctores/especialistas con nombres españoles realistas (o reales si constan en su web/IG).
+"""
+        else:
+            prompt = f"""
 Actúa como Diseñador Principal UX/UI y Director Creativo de élite para comercios locales.
 Tu objetivo es diseñar la identidad visual, el modo cromático y la arquitectura de contenidos de una landing page mobile-first de máxima conversión para este negocio.
 
@@ -691,9 +1018,37 @@ Responde ÚNICAMENTE con el objeto JSON válido:
             data = json.loads(raw_json)
             if "titular" in data and "servicios" in data and isinstance(data["servicios"], list) and len(data["servicios"]) > 0:
                 print(f"[Gemini Web Structuring] Contenido y diseño UX/UI generados con modelo {modelo_usado} (Subnicho: {data.get('subnicho_cultural', 'general')})")
-                for i, s in enumerate(data.get("servicios", [])):
-                    if i < len(ig_posts):
-                        s["imagen"] = ig_posts[i].get("image_url")
+                if es_dental:
+                    dental_fb = _generar_datos_dentales_fallback(nombre, ciudad, ig_bio, web_info)
+                    for k, v in dental_fb.items():
+                        if not data.get(k):
+                            data[k] = v
+                    # Completar hasta 9 servicios si Gemini devolvió menos
+                    if len(data["servicios"]) < 9:
+                        base_srv = generar_servicios_inteligentes_categoria(categoria, nombre, ciudad, ig_bio, [])
+                        existing_names = {s.get("nombre", "").lower() for s in data["servicios"]}
+                        for s_fb in base_srv:
+                            if len(data["servicios"]) >= 9:
+                                break
+                            if s_fb["nombre"].lower() not in existing_names:
+                                data["servicios"].append(s_fb)
+                    # Asignar imágenes de stock editorial europeo a tratamientos, pilares, testimonios y equipo
+                    for i, s in enumerate(data["servicios"][:9]):
+                        s["imagen"] = DENTAL_EDITORIAL_STOCK["treatments"][i % len(DENTAL_EDITORIAL_STOCK["treatments"])]
+                    for i, item in enumerate(data.get("por_que_nosotros", [])[:4]):
+                        item["imagen"] = DENTAL_EDITORIAL_STOCK["why_us"][i % len(DENTAL_EDITORIAL_STOCK["why_us"])]
+                    for i, item in enumerate(data.get("testimonios", [])[:5]):
+                        item["avatar"] = DENTAL_EDITORIAL_STOCK["avatars"][i % len(DENTAL_EDITORIAL_STOCK["avatars"])]
+                    for i, item in enumerate(data.get("equipo", [])[:5]):
+                        item["imagen"] = DENTAL_EDITORIAL_STOCK["team"][i % len(DENTAL_EDITORIAL_STOCK["team"])]
+                    data["hero_image_url"] = DENTAL_EDITORIAL_STOCK["hero"]
+                    data["about_image_url"] = DENTAL_EDITORIAL_STOCK["about"]
+                    data["cta_image_url"] = DENTAL_EDITORIAL_STOCK["cta"]
+                    data["testimonial_photos"] = list(DENTAL_EDITORIAL_STOCK["testimonial_photos"])
+                else:
+                    for i, s in enumerate(data.get("servicios", [])):
+                        if i < len(ig_posts):
+                            s["imagen"] = ig_posts[i].get("image_url")
                 data["categoria_clean"] = data.get("categoria_clean") or categoria_clean
                 return data
     except Exception as e:
@@ -745,7 +1100,7 @@ Responde ÚNICAMENTE con el objeto JSON válido:
     else:
         titular = f"{nombre} en {ciudad}"
 
-    return {
+    res_fallback = {
         "tema_predeterminado": default_theme,
         "badge_status": badge_status,
         "titular": titular,
@@ -754,6 +1109,14 @@ Responde ÚNICAMENTE con el objeto JSON válido:
         "sobre_nosotros": sobre_nosotros,
         "categoria_clean": categoria_clean
     }
+    if es_dental:
+        dental_fb = _generar_datos_dentales_fallback(nombre, ciudad, ig_bio, web_info)
+        res_fallback.update(dental_fb)
+        res_fallback["titular"] = f"{dental_fb['titular_normal']} {dental_fb['titular_cursiva']}"
+        res_fallback["hero_image_url"] = DENTAL_EDITORIAL_STOCK["hero"]
+        for i, s in enumerate(res_fallback["servicios"][:9]):
+            s["imagen"] = DENTAL_EDITORIAL_STOCK["treatments"][i % len(DENTAL_EDITORIAL_STOCK["treatments"])]
+    return res_fallback
 
 def generar_web_comercio(lead: Dict[str, Any], cliente_gemini=None, plantilla_seleccionada: str = None) -> Dict[str, Any]:
     """
@@ -833,7 +1196,9 @@ def generar_web_comercio(lead: Dict[str, Any], cliente_gemini=None, plantilla_se
         ig_bio=ig_data.get("biografia", ""),
         ig_posts=ig_data.get("posts", []),
         cliente_gemini=cliente_gemini,
-        web_info=web_info
+        web_info=web_info,
+        lead=lead,
+        plantilla_seleccionada=plantilla_seleccionada
     )
 
     if plantilla_seleccionada:
@@ -891,6 +1256,22 @@ def generar_web_comercio(lead: Dict[str, Any], cliente_gemini=None, plantilla_se
         urls_a_descargar.append(web_content["hero_image_url"])
     if web_content.get("detalle_image_url"):
         urls_a_descargar.append(web_content["detalle_image_url"])
+    if web_content.get("about_image_url"):
+        urls_a_descargar.append(web_content["about_image_url"])
+    if web_content.get("cta_image_url"):
+        urls_a_descargar.append(web_content["cta_image_url"])
+    for tp in web_content.get("testimonial_photos", []):
+        if tp:
+            urls_a_descargar.append(tp)
+    for w_item in web_content.get("por_que_nosotros", []):
+        if w_item.get("imagen"):
+            urls_a_descargar.append(w_item["imagen"])
+    for t_item in web_content.get("testimonios", []):
+        if t_item.get("avatar"):
+            urls_a_descargar.append(t_item["avatar"])
+    for eq_item in web_content.get("equipo", []):
+        if eq_item.get("imagen"):
+            urls_a_descargar.append(eq_item["imagen"])
     if ig_data.get("avatar_url"):
         urls_a_descargar.append(ig_data["avatar_url"])
     if ig_data.get("avatar"):
@@ -902,8 +1283,8 @@ def generar_web_comercio(lead: Dict[str, Any], cliente_gemini=None, plantilla_se
         if s.get("imagen"):
             urls_a_descargar.append(s["imagen"])
 
-    # Descarga y conversión concurrente a WebP (máx. 1000px)
-    webp_map = optimizar_imagenes_en_paralelo(urls_a_descargar, images_dir, max_width=1000)
+    # Descarga y conversión concurrente a WebP (máx. 1200px para portadas editoriales nítidas)
+    webp_map = optimizar_imagenes_en_paralelo(urls_a_descargar, images_dir, max_width=1200)
 
     def _is_local_img(val: str) -> bool:
         return bool(val and val.startswith("images/") and (demo_dir / val).exists())
@@ -912,6 +1293,23 @@ def generar_web_comercio(lead: Dict[str, Any], cliente_gemini=None, plantilla_se
         web_content["hero_image_url"] = webp_map[web_content["hero_image_url"]]
     if web_content.get("detalle_image_url") in webp_map:
         web_content["detalle_image_url"] = webp_map[web_content["detalle_image_url"]]
+    if web_content.get("about_image_url") in webp_map:
+        web_content["about_image_url"] = webp_map[web_content["about_image_url"]]
+    if web_content.get("cta_image_url") in webp_map:
+        web_content["cta_image_url"] = webp_map[web_content["cta_image_url"]]
+    if web_content.get("testimonial_photos"):
+        web_content["testimonial_photos"] = [
+            webp_map.get(tp, tp) for tp in web_content["testimonial_photos"]
+        ]
+    for w_item in web_content.get("por_que_nosotros", []):
+        if w_item.get("imagen") in webp_map:
+            w_item["imagen"] = webp_map[w_item["imagen"]]
+    for t_item in web_content.get("testimonios", []):
+        if t_item.get("avatar") in webp_map:
+            t_item["avatar"] = webp_map[t_item["avatar"]]
+    for eq_item in web_content.get("equipo", []):
+        if eq_item.get("imagen") in webp_map:
+            eq_item["imagen"] = webp_map[eq_item["imagen"]]
 
     if ig_data.get("avatar_url") in webp_map:
         ig_data["avatar_url"] = webp_map[ig_data["avatar_url"]]
@@ -1053,6 +1451,11 @@ def generar_web_comercio(lead: Dict[str, Any], cliente_gemini=None, plantilla_se
             "ciudad": ciudad,
             "codigo_postal": lead.get("codigo_postal", ""),
             "telefono": telefono,
+            "email": lead.get("email") or (web_info.get("emails", [""])[0] if web_info.get("emails") else ""),
+            "rating": lead.get("rating") or 4.9,
+            "reviews_count": int(lead.get("reviews_count") or 0),
+            "google_maps_url": lead.get("google_maps_url") or f"https://www.google.com/maps/search/?api=1&query={urllib.parse.quote(f'{nombre} {ciudad}')}",
+            "horario": lead.get("horario") or "Lunes a Viernes: 09:30 – 20:00",
             "whatsapp_url": whatsapp_url,
             "instagram_url": instagram_url,
             "lat": float(lead.get("lat") or 41.3851),
