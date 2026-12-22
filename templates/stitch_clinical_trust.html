@@ -424,6 +424,21 @@
             <span class="text-nova-muted font-normal">{{ negocio.direccion }}, {{ clinic_city }}</span>
             {% endif %}
           </div>
+          {% if web.financiacion or (web.mutuas and web.mutuas|length > 0) %}
+          <div class="pt-4 border-t border-black/10 space-y-2.5">
+            {% if web.financiacion %}
+            <p class="text-xs text-nova-ink/80 font-medium">{{ web.financiacion }}</p>
+            {% endif %}
+            {% if web.mutuas and web.mutuas|length > 0 %}
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[11px] text-nova-muted mr-1">(Mutuas)</span>
+              {% for mutua in web.mutuas[:8] %}
+              <span class="px-2.5 py-1 rounded-full bg-neutral-100 text-[11px] font-medium text-nova-ink">{{ mutua }}</span>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </div>
+          {% endif %}
         </div>
       </div>
     </div>
@@ -453,24 +468,19 @@
         </div>
       </div>
 
-      <!-- 4-Column Staggered Editorial Grid (Nova Dental signature spacers: pos 2, 7, 9) -->
+      <!-- 4-Column Staggered Editorial Grid (Nova Dental signature spacers when 9 services) -->
+      {% set svc_total = servicios_list|length %}
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-        {% for s in servicios_list[:9] %}
+        {% for s in servicios_list[:12] %}
           {% set idx = loop.index %}
           {% set num_str = '(0' ~ idx ~ ')' if idx < 10 else '(' ~ idx ~ ')' %}
           {% set s_name = s.nombre or 'Tratamiento Dental' %}
           {% set s_norm = s.nombre_normal or s_name %}
           {% set s_ital = s.nombre_cursiva or '' %}
 
-          {# Intentional editorial whitespace spacers on desktop matching Nova Dental #}
-          {% if idx == 2 or idx == 6 or idx == 7 %}
-            {% if idx == 2 %}
-              <div class="hidden lg:block" aria-hidden="true"></div>
-            {% elif idx == 6 %}
-              <div class="hidden lg:block" aria-hidden="true"></div>
-            {% elif idx == 7 %}
-              <div class="hidden lg:block" aria-hidden="true"></div>
-            {% endif %}
+          {# Intentional editorial whitespace spacers on desktop matching Nova Dental when 9 items #}
+          {% if svc_total == 9 and (idx == 2 or idx == 6 or idx == 7) %}
+            <div class="hidden lg:block" aria-hidden="true"></div>
           {% endif %}
 
           <article
@@ -765,6 +775,37 @@
     </div>
   </section>
 
+  <!-- ==================== 7.5 INSTALACIONES REALES (OPCIONAL) ==================== -->
+  {% if web.galeria and web.galeria|length > 0 %}
+  <section id="instalaciones" class="bg-nova-gray/55 py-16 sm:py-24">
+    <div class="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end mb-10 sm:mb-14 reveal-up">
+        <div class="lg:col-span-3">
+          <span class="inline-flex items-center gap-2 text-xs sm:text-sm text-nova-ink/70 font-medium tracking-wide">
+            <span class="w-1.5 h-1.5 rounded-full bg-nova-ink"></span>
+            Instalaciones
+          </span>
+        </div>
+        <div class="lg:col-span-9">
+          <h2 class="text-2xl sm:text-4xl font-normal tracking-[-0.025em] leading-[1.1] text-nova-ink">
+            Espacios reales pensados para tu <span class="font-editorial-italic text-[1.12em]">tranquilidad</span>
+          </h2>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        {% for g in web.galeria[:8] %}
+        {% set g_src = g.url if g is mapping else g %}
+        {% set g_cap = (g.caption if g is mapping else '') or ('Instalaciones de ' ~ clinic_name) %}
+        <figure class="rounded-2xl overflow-hidden bg-white aspect-[4/3] group">
+          <img src="{{ g_src }}" alt="{{ g_cap }}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"/>
+        </figure>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
   <!-- ==================== 8. BOTTOM FULL-BLEED CTA BANNER ==================== -->
   <section class="relative min-h-[72vh] sm:min-h-[82vh] flex items-end overflow-hidden bg-nova-charcoal text-white">
     <div class="absolute inset-0 z-0">
@@ -798,13 +839,21 @@
 <footer id="contacto" class="bg-white pt-16 sm:pt-24 pb-24 md:pb-12 border-t border-black/5">
   <div class="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 pb-16 border-b border-black/10">
-      <!-- Oversized Brand Wordmark -->
+      <!-- Oversized Brand Wordmark + Optional Real Logo -->
       <div class="lg:col-span-6 flex flex-col justify-between gap-4">
-        <a href="#inicio" class="text-3xl sm:text-5xl lg:text-6xl font-medium tracking-[-0.03em] uppercase text-nova-ink leading-none break-words">
-          {{ clinic_name }}
-        </a>
+        <div class="flex items-center gap-4">
+          {% if web.logo_url %}
+          <img src="{{ web.logo_url }}" alt="Logo {{ clinic_name }}" loading="lazy" decoding="async" class="h-12 sm:h-14 w-auto max-w-[160px] object-contain shrink-0"/>
+          {% endif %}
+          <a href="#inicio" class="text-3xl sm:text-5xl lg:text-6xl font-medium tracking-[-0.03em] uppercase text-nova-ink leading-none break-words">
+            {{ clinic_name }}
+          </a>
+        </div>
         <p class="text-sm text-nova-muted">
           {{ web.tagline_footer or 'Excelencia en cada sonrisa.' }}
+          {% if web.registro_sanitario %}
+          <span class="block text-xs text-nova-muted/80 mt-1">{{ web.registro_sanitario }}</span>
+          {% endif %}
         </p>
       </div>
 
@@ -833,13 +882,25 @@
           <li class="text-nova-muted">
             {{ negocio.direccion or ('Centro de ' ~ clinic_city) }}{% if negocio.codigo_postal %}, {{ negocio.codigo_postal }}{% endif %} {{ clinic_city }}
           </li>
-          <li class="text-xs text-nova-muted">{{ negocio.horario or 'Lunes a Viernes: 09:30 – 20:00' }}</li>
+          {% if web.horarios_lista and web.horarios_lista|length > 0 %}
+            {% for h_line in web.horarios_lista[:4] %}
+            <li class="text-xs text-nova-muted">{{ h_line }}</li>
+            {% endfor %}
+          {% else %}
+            <li class="text-xs text-nova-muted">{{ negocio.horario or 'Lunes a Viernes: 09:30 – 20:00' }}</li>
+          {% endif %}
           <li class="pt-1 flex flex-wrap gap-4 text-xs font-medium">
             {% if negocio.google_maps_url %}
             <a href="{{ negocio.google_maps_url }}" target="_blank" rel="noopener" class="underline underline-offset-4 decoration-black/25 hover:decoration-black">Cómo llegar</a>
             {% endif %}
-            {% if negocio.instagram_url %}
-            <a href="{{ negocio.instagram_url }}" target="_blank" rel="noopener" class="underline underline-offset-4 decoration-black/25 hover:decoration-black">Instagram</a>
+            {% if negocio.instagram_url or (web.redes_sociales and web.redes_sociales.instagram) %}
+            <a href="{{ negocio.instagram_url or web.redes_sociales.instagram }}" target="_blank" rel="noopener" class="underline underline-offset-4 decoration-black/25 hover:decoration-black">Instagram</a>
+            {% endif %}
+            {% if web.redes_sociales and web.redes_sociales.facebook %}
+            <a href="{{ web.redes_sociales.facebook }}" target="_blank" rel="noopener" class="underline underline-offset-4 decoration-black/25 hover:decoration-black">Facebook</a>
+            {% endif %}
+            {% if web.redes_sociales and web.redes_sociales.linkedin %}
+            <a href="{{ web.redes_sociales.linkedin }}" target="_blank" rel="noopener" class="underline underline-offset-4 decoration-black/25 hover:decoration-black">LinkedIn</a>
             {% endif %}
           </li>
         </ul>

@@ -457,6 +457,13 @@ def create_agent_router(
 
         with leads_lock:
             fresh = obtener_lead_db(osm_id) or dict(lead)
+            if isinstance(contenido_enriquecido, dict):
+                for k_persist in ("telefono", "email", "direccion", "codigo_postal", "horario", "web_detectada", "instagram_url"):
+                    val_p = contenido_enriquecido.get(k_persist)
+                    if val_p not in (None, "", []):
+                        fresh[k_persist] = val_p
+                        if k_persist == "web_detectada":
+                            fresh["tiene_web"] = True
             fresh["demo_slug"] = slug
             fresh["demo_url"] = demo_url_publica
             fresh["demo_url_absoluta"] = demo_url_publica
@@ -565,6 +572,29 @@ def create_agent_router(
     def agent_audit_lead_web(osm_id: str, body: Optional[AuditWebRequest] = None):
         return _audit_lead_web_impl(osm_id, url_override=body.url if body else None)
 
+    def _extract_website_assets_impl(osm_id: str, url_override: Optional[str] = None) -> Dict[str, Any]:
+        from web_generator import extraer_contenido_web_existente
+        lead = obtener_lead_db(osm_id)
+        if not lead:
+            raise HTTPException(status_code=404, detail="Lead no encontrado.")
+        target_url = (url_override or lead.get("web_detectada") or "").strip()
+        if not target_url:
+            return {"status": "ok", "osm_id": osm_id, "url": "", "assets": {}, "aviso": "El lead no tiene web_detectada; pasa 'url' explícitamente si conoces su web antigua."}
+        if not target_url.startswith(("http://", "https://")):
+            target_url = "https://" + target_url
+        assets = extraer_contenido_web_existente(target_url)
+        return {
+            "status": "ok",
+            "osm_id": osm_id,
+            "nombre": lead.get("nombre", ""),
+            "url": target_url,
+            "assets": assets,
+        }
+
+    @router.get("/agent/leads/{osm_id}/website-assets", dependencies=[Depends(verify_agent_auth)])
+    def agent_extract_website_assets(osm_id: str, url: Optional[str] = Query(default=None)):
+        return _extract_website_assets_impl(osm_id, url_override=url)
+
     @router.post("/agent/leads/{osm_id}/generate-demo", dependencies=[Depends(verify_agent_auth)])
     async def agent_generate_demo(osm_id: str, body: Optional[GenerateDemoRequest] = None):
         return await _generate_demo_impl(
@@ -646,8 +676,20 @@ def create_agent_router(
             },
         },
         {
+            "name": "extract_website_assets",
+            "description": "Extrae de la web antigua de un lead todas las imágenes reales (incluyendo lazy-load y subpáginas), logo, encabezados, textos, servicios, teléfonos, emails, horarios y redes sociales para poder inyectarlos en generate_demo_site.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "osm_id": {"type": "string"},
+                    "url": {"type": "string", "description": "URL opcional de la web antigua si no está guardada en el lead"},
+                },
+                "required": ["osm_id"],
+            },
+        },
+        {
             "name": "generate_demo_site",
-            "description": "Genera y publica en Cloudflare Pages la web demo personalizada de un lead (idempotente por defecto; usa force=true solo para regenerar). Acepta contenido_enriquecido opcional para inyectar datos reales investigados (equipo, tratamientos, horarios, reseñas, teléfonos, textos).",
+            "description": "Genera y publica en Cloudflare Pages la web demo personalizada de un lead (idempotente por defecto; usa force=true para regenerar). Acepta contenido_enriquecido con datos e imágenes reales (equipo, tratamientos, instalaciones, logo, horarios, reseñas, teléfonos). Las imágenes pasan un filtro automático de calidad y si alguna falla o es de baja resolución se sustituye por stock editorial europeo.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -656,7 +698,7 @@ def create_agent_router(
                     "force": {"type": "boolean", "default": False},
                     "contenido_enriquecido": {
                         "type": "object",
-                        "description": "Datos reales investigados por el agente para personalizar la web sin datos genéricos.",
+                        "description": "Datos e imágenes reales investigados por el agente para personalizar la web sin datos genéricos.",
                         "properties": {
                             "nombre": {"type": "string"},
                             "direccion": {"type": "string"},
@@ -665,11 +707,22 @@ def create_agent_router(
                             "telefono": {"type": "string"},
                             "email": {"type": "string"},
                             "horario": {"type": "string"},
+                            "horarios_lista": {"type": "array", "items": {"type": "string"}, "description": "Tramos horarios detallados (ej. ['L-J: 9:30–14:00 / 16:00–20:00', 'V: 9:30–15:00'])"},
                             "rating": {"type": "number"},
                             "reviews_count": {"type": "integer"},
                             "instagram_url": {"type": "string"},
                             "web_detectada": {"type": "string"},
                             "google_maps_url": {"type": "string"},
+                            "redes_sociales": {"type": "object", "description": "Mapa de redes: {instagram, facebook, linkedin, tiktok, whatsapp}"},
+                            "registro_sanitario": {"type": "string", "description": "Número de registro sanitario o colegiado si consta en la web"},
+                            "mutuas": {"type": "array", "items": {"type": "string"}, "description": "Aseguradoras o mutuas aceptadas"},
+                            "financiacion": {"type": "string", "description": "Texto breve de facilidades de financiación"},
+                            "logo_url": {"type": "string", "description": "URL del logotipo real de la clínica (PNG/WEBP/JPG)"},
+                            "hero_image_url": {"type": "string", "description": "URL de portada de alta resolución (>=1000px horizontal); dejar vacío para usar portada editorial europea"},
+                            "about_image_url": {"type": "string", "description": "URL de foto real para sección Nosotros (>=360px)"},
+                            "cta_image_url": {"type": "string", "description": "URL de banner inferior (>=1000px horizontal); dejar vacío para stock editorial europeo"},
+                            "testimonial_photos": {"type": "array", "items": {"type": "string"}, "description": "Hasta 2 fotos clínicas/pacientes para el bento de testimonios"},
+                            "galeria": {"type": "array", "items": {"type": "object"}, "description": "Fotos reales de instalaciones: [{url, caption}]"},
                             "titular_normal": {"type": "string"},
                             "titular_cursiva": {"type": "string"},
                             "subtitulo": {"type": "string"},
@@ -680,10 +733,11 @@ def create_agent_router(
                             "cta_titular": {"type": "string"},
                             "cta_subtitulo": {"type": "string"},
                             "tagline_footer": {"type": "string"},
-                            "servicios": {"type": "array", "items": {"type": "object"}},
-                            "equipo": {"type": "array", "items": {"type": "object"}},
-                            "testimonios": {"type": "array", "items": {"type": "object"}},
-                            "por_que_nosotros": {"type": "array", "items": {"type": "object"}}
+                            "servicios": {"type": "array", "items": {"type": "object"}, "description": "Lista de tratamientos: [{nombre, nombre_normal, nombre_cursiva, descripcion, imagen}]"},
+                            "equipo": {"type": "array", "items": {"type": "object"}, "description": "Lista de doctores: [{prefijo, nombre, cargo, especialidades, bio, imagen}]"},
+                            "testimonios": {"type": "array", "items": {"type": "object"}, "description": "Lista de reseñas: [{nombre, tratamiento, puntuacion, texto, avatar}]"},
+                            "por_que_nosotros": {"type": "array", "items": {"type": "object"}, "description": "4 pilares: [{numero, titulo, etiqueta, descripcion, imagen}]"},
+                            "skip_gemini": {"type": "boolean", "default": False}
                         }
                     }
                 },
@@ -790,6 +844,12 @@ def create_agent_router(
                     result = _patch_lead_impl(osm_id, patch)
                 elif tool_name == "audit_lead_web":
                     result = _audit_lead_web_impl(str(args["osm_id"]), url_override=args.get("url"))
+                elif tool_name == "extract_website_assets":
+                    result = await asyncio.to_thread(
+                        _extract_website_assets_impl,
+                        str(args["osm_id"]),
+                        url_override=args.get("url"),
+                    )
                 elif tool_name == "generate_demo_site":
                     enriched_payload = args.get("contenido_enriquecido") or args.get("custom_data")
                     result = await _generate_demo_impl(

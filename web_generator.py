@@ -147,16 +147,24 @@ def extraer_contenido_web_existente(url_web: str) -> Dict[str, Any]:
         from bs4 import BeautifulSoup
         soup = BeautifulSoup(resp.text, "html.parser")
 
-        # Extraer enlaces a subpáginas clave en el mismo dominio
+        # Extraer enlaces a subpáginas clave en el mismo dominio (hasta 5)
         sub_urls = []
         domain = urllib.parse.urlparse(url_web).netloc
+        subpage_keywords = [
+            "contacto", "contact", "servicios", "services", "tratamientos",
+            "especialidades", "equipo", "doctores", "clinica", "instalaciones",
+            "about", "nosotros", "quienes-somos", "precios", "tarifas",
+            "salon", "horarios", "carta", "menu", "taller"
+        ]
         for a in soup.find_all("a", href=True):
             href = a["href"].strip()
-            if any(k in href.lower() for k in ["contacto", "contact", "servicios", "services", "precios", "tarifas", "equipo", "about", "nosotros", "salon", "horarios", "tratamientos", "carta", "menu", "taller"]):
-                full_sub = urllib.parse.urljoin(url_web, href)
+            if not href or href.startswith(("#", "mailto:", "tel:", "javascript:")):
+                continue
+            if any(k in href.lower() for k in subpage_keywords):
+                full_sub = urllib.parse.urljoin(url_web, href).split("#")[0]
                 if urllib.parse.urlparse(full_sub).netloc == domain and full_sub not in sub_urls and full_sub != url_web:
                     sub_urls.append(full_sub)
-            if len(sub_urls) >= 3:
+            if len(sub_urls) >= 5:
                 break
 
         # Extraer color de marca corporativo desde meta tags o variables CSS del sitio
@@ -182,28 +190,91 @@ def extraer_contenido_web_existente(url_web: str) -> Dict[str, Any]:
         if desc_tag and desc_tag.get("content"):
             meta_desc = desc_tag["content"].strip()
 
-        # Extraer imágenes antes de descomponer etiquetas
-        imagenes = []
-        og_img = soup.find("meta", attrs={"property": "og:image"})
-        if og_img and og_img.get("content"):
-            imagenes.append(urllib.parse.urljoin(url_web, og_img["content"]))
+        def _extraer_imgs_de_soup(target_soup, base_url: str, max_count: int = 24):
+            found_imgs = []
+            found_logo = ""
+            bad_tokens = ["dummy", "spacer", "pixel", "placeholder", "blank", "1x1", "loader", "revslider", "gravatar", "emoji", "wp-includes"]
 
-        for img in soup.find_all("img"):
-            src = img.get("src") or img.get("data-src") or img.get("srcset")
-            if src:
-                if " " in src and "," in src:
-                    src = src.split(",")[0].split(" ")[0]
-                if not src.startswith("data:"):
-                    full_img = urllib.parse.urljoin(url_web, src)
-                    if full_img not in imagenes and any(ext in full_img.lower() for ext in [".jpg", ".jpeg", ".png", ".webp"]):
-                        if any(b in full_img.lower() for b in ["dummy", "spacer", "pixel", "placeholder", "blank", "1x1", "loader", "revslider"]):
-                            continue
-                        w = img.get("width")
-                        if w and w.isdigit() and int(w) < 40:
-                            continue
-                        imagenes.append(full_img)
-            if len(imagenes) >= 12:
-                break
+            def _pick_best_srcset(raw_srcset: str) -> str:
+                parts = [p.strip() for p in raw_srcset.split(",") if p.strip()]
+                if not parts:
+                    return ""
+                # Elegir la última entrada (normalmente mayor resolución)
+                return parts[-1].split(" ")[0].strip()
+
+            def _add_candidate(raw_src: str, alt_txt: str = "", is_logo_hint: bool = False):
+                nonlocal found_logo
+                if not raw_src or raw_src.startswith("data:"):
+                    return
+                if "," in raw_src and " " in raw_src:
+                    raw_src = _pick_best_srcset(raw_src)
+                full_img = urllib.parse.urljoin(base_url, raw_src.strip())
+                low = full_img.lower()
+                if any(b in low for b in bad_tokens):
+                    return
+                if not any(ext in low for ext in [".jpg", ".jpeg", ".png", ".webp", "unsplash.com", "googleusercontent.com", "wp-content/uploads"]):
+                    return
+                if is_logo_hint or "logo" in low or "logo" in (alt_txt or "").lower():
+                    if not found_logo:
+                        found_logo = full_img
+                    return
+                if full_img not in found_imgs and len(found_imgs) < max_count:
+                    found_imgs.append(full_img)
+
+            og_img = target_soup.find("meta", attrs={"property": "og:image"})
+            if og_img and og_img.get("content"):
+                _add_candidate(og_img["content"])
+
+            for source in target_soup.find_all("source"):
+                ss = source.get("srcset") or source.get("data-srcset") or source.get("data-lazy-srcset")
+                if ss:
+                    _add_candidate(ss)
+
+            for img in target_soup.find_all("img"):
+                src = (
+                    img.get("data-lazy-src")
+                    or img.get("data-src")
+                    or img.get("data-original")
+                    or img.get("data-orig-file")
+                    or img.get("srcset")
+                    or img.get("data-srcset")
+                    or img.get("src")
+                )
+                if not src:
+                    continue
+                w = img.get("width")
+                if w and str(w).isdigit() and int(w) < 40:
+                    continue
+                alt_txt = img.get("alt", "")
+                cls_txt = " ".join(img.get("class") or []).lower()
+                in_header = bool(img.find_parent(["header", "nav"]))
+                is_logo = ("logo" in cls_txt) or ("logo" in alt_txt.lower()) or (in_header and "custom-logo" in cls_txt)
+                _add_candidate(src, alt_txt=alt_txt, is_logo_hint=is_logo)
+
+            # También capturar background-image inline (Elementor / Divi / Webflow)
+            for tag_bg in target_soup.find_all(style=re.compile(r"background-image\s*:\s*url", re.I)):
+                m_bg = re.search(r"url\(['\"]?([^'\")]+)['\"]?\)", tag_bg.get("style", ""), re.I)
+                if m_bg:
+                    _add_candidate(m_bg.group(1))
+
+            return found_imgs, found_logo
+
+        imagenes, logo_url = _extraer_imgs_de_soup(soup, url_web, max_count=24)
+
+        # Redes sociales detectadas en la web
+        redes_sociales: Dict[str, str] = {}
+        for a in soup.find_all("a", href=True):
+            h_low = a["href"].strip().lower()
+            if "instagram.com/" in h_low and "instagram" not in redes_sociales:
+                redes_sociales["instagram"] = a["href"].strip()
+            elif "facebook.com/" in h_low and "facebook" not in redes_sociales:
+                redes_sociales["facebook"] = a["href"].strip()
+            elif "linkedin.com/" in h_low and "linkedin" not in redes_sociales:
+                redes_sociales["linkedin"] = a["href"].strip()
+            elif "tiktok.com/" in h_low and "tiktok" not in redes_sociales:
+                redes_sociales["tiktok"] = a["href"].strip()
+            elif ("wa.me/" in h_low or "api.whatsapp.com" in h_low) and "whatsapp" not in redes_sociales:
+                redes_sociales["whatsapp"] = a["href"].strip()
 
         # Teléfonos detectados en la web
         telefonos = []
@@ -246,21 +317,37 @@ def extraer_contenido_web_existente(url_web: str) -> Dict[str, Any]:
                     if not any(ign in txt.lower() for ign in ["cookie", "política", "aviso legal", "rights reserved"]):
                         parrafos.append(txt)
 
+        # Horarios detectados
+        horarios_detectados = []
+        for txt in encabezados + parrafos:
+            if re.search(r'(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|horario).{0,45}\d{1,2}[:h]\d{2}', txt, re.I):
+                if len(txt) < 160 and txt not in horarios_detectados:
+                    horarios_detectados.append(txt)
+
         # Detección de servicios y precios en el texto
         servicios_detectados = []
         for item in encabezados + parrafos:
-            if re.search(r'\d+\s*(?:€|euros?)\b', item, re.I) or any(k in item.lower() for k in ["corte", "color", "balayage", "peinado", "mechas", "alisado", "tratamiento", "keratina", "manicura", "facial", "barba"]):
-                if len(item) < 100 and item not in servicios_detectados:
+            if re.search(r'\d+\s*(?:€|euros?)\b', item, re.I) or any(k in item.lower() for k in [
+                "corte", "color", "balayage", "peinado", "mechas", "alisado", "tratamiento", "keratina", "manicura", "facial", "barba",
+                "implante", "ortodoncia", "invisalign", "carillas", "blanqueamiento", "endodoncia", "periodoncia", "cirugía", "prótesis", "odontopediatría", "estética dental", "higiene"
+            ]):
+                if len(item) < 120 and item not in servicios_detectados:
                     servicios_detectados.append(item)
 
-        # Consultar subpáginas encontradas
-        for sub_url in sub_urls[:2]:
+        # Consultar hasta 5 subpáginas clave (equipo, tratamientos, clínica, contacto)
+        for sub_url in sub_urls[:5]:
             if not _es_url_publica_segura(sub_url):
                 continue
             try:
                 sub_resp = requests.get(sub_url, headers=headers, timeout=6, verify=True)
                 if sub_resp.status_code == 200:
                     sub_soup = BeautifulSoup(sub_resp.text, "html.parser")
+                    sub_imgs, sub_logo = _extraer_imgs_de_soup(sub_soup, sub_url, max_count=12)
+                    if not logo_url and sub_logo:
+                        logo_url = sub_logo
+                    for si in sub_imgs:
+                        if si not in imagenes and len(imagenes) < 28:
+                            imagenes.append(si)
                     for t in sub_soup.find_all("a", href=re.compile(r"^tel:", re.I)):
                         raw = t["href"].replace("tel:", "").strip()
                         if raw and raw not in telefonos:
@@ -271,25 +358,36 @@ def extraer_contenido_web_existente(url_web: str) -> Dict[str, Any]:
                             emails.append(raw)
                     for tag in sub_soup(["script", "style", "noscript", "svg", "iframe"]):
                         tag.decompose()
-                    for elem in sub_soup.find_all(["p", "article", "section", "li", "h2", "h3"]):
+                    for h in sub_soup.find_all(["h1", "h2", "h3"]):
+                        txt = h.get_text(separator=" ", strip=True)
+                        if txt and 3 < len(txt) < 120 and txt not in encabezados and len(encabezados) < 35:
+                            encabezados.append(txt)
+                    for elem in sub_soup.find_all(["p", "article", "section", "li"]):
                         txt = elem.get_text(separator=" ", strip=True)
-                        if txt and len(txt) > 30 and len(txt) < 350 and txt not in parrafos:
+                        if txt and 25 < len(txt) < 400 and txt not in parrafos and len(parrafos) < 30:
                             if not any(ign in txt.lower() for ign in ["cookie", "política", "aviso legal"]):
                                 parrafos.append(txt)
+                                if re.search(r'(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|horario).{0,45}\d{1,2}[:h]\d{2}', txt, re.I):
+                                    if len(txt) < 160 and txt not in horarios_detectados:
+                                        horarios_detectados.append(txt)
             except Exception:
                 pass
 
-        print(f"[Web Extractor] ✓ Extraído de {url_web}: {len(encabezados)} títulos, {len(parrafos)} párrafos, {len(imagenes)} imágenes, {len(telefonos)} teléfonos, {len(emails)} emails, color marca: {color_marca or 'no detectado'}")
+        print(f"[Web Extractor] ✓ Extraído de {url_web}: {len(encabezados)} títulos, {len(parrafos)} párrafos, {len(imagenes)} imágenes, logo={'sí' if logo_url else 'no'}, {len(telefonos)} teléfonos, {len(emails)} emails")
         return {
             "url": url_web,
             "titulo": titulo,
             "meta_descripcion": meta_desc,
-            "encabezados": encabezados[:15],
-            "parrafos": parrafos[:12],
-            "servicios_detectados": servicios_detectados[:10],
-            "imagenes": imagenes[:12],
+            "logo_url": logo_url,
+            "encabezados": encabezados[:28],
+            "parrafos": parrafos[:24],
+            "servicios_detectados": servicios_detectados[:18],
+            "horarios_detectados": horarios_detectados[:6],
+            "imagenes": imagenes[:28],
             "telefonos": telefonos,
             "emails": emails,
+            "redes_sociales": redes_sociales,
+            "subpaginas_rastreadas": sub_urls[:5],
             "color_marca": color_marca
         }
     except Exception as e:
@@ -297,12 +395,26 @@ def extraer_contenido_web_existente(url_web: str) -> Dict[str, Any]:
         return {}
 
 
-def _guardar_bytes_como_webp(raw_bytes: bytes, dest_path: Path, max_width: int = 1000, quality: int = 82) -> bool:
-    """Convierte bytes de imagen a WebP redimensionado (máx. max_width px) para cargas <250KB."""
+def _guardar_bytes_como_webp(
+    raw_bytes: bytes,
+    dest_path: Path,
+    max_width: int = 1000,
+    quality: int = 82,
+    min_width: int = 0,
+    min_height: int = 0,
+    require_landscape: bool = False,
+) -> bool:
+    """Convierte bytes de imagen a WebP redimensionado aplicando filtro opcional de calidad/resolución."""
     try:
         dest_path.parent.mkdir(parents=True, exist_ok=True)
         with Image.open(io.BytesIO(raw_bytes)) as img:
             img = ImageOps.exif_transpose(img)
+            if min_width and img.width < min_width:
+                return False
+            if min_height and img.height < min_height:
+                return False
+            if require_landscape and img.width < img.height:
+                return False
             if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
                 img = img.convert("RGBA")
             else:
@@ -324,15 +436,19 @@ def descargar_y_optimizar_webp(
     max_width: int = 1000,
     quality: int = 82,
     timeout: int = 12,
+    min_width: int = 0,
+    min_height: int = 0,
+    require_landscape: bool = False,
 ) -> str:
     """
-    Descarga una imagen (o decodifica data:image) y la guarda en images_dir como .webp optimizado.
-    Devuelve la ruta relativa 'images/<archivo>.webp' o '' si falla.
+    Descarga una imagen (o decodifica data:image) con Referer dinámico, verifica calidad mínima con Pillow
+    y la guarda en images_dir como .webp optimizado. Devuelve 'images/<archivo>.webp' o '' si falla/no cumple.
     """
     if not url or not isinstance(url, str):
         return ""
 
-    digest = hashlib.sha1(url.encode("utf-8")).hexdigest()[:10]
+    rule_sig = f"{url}|{min_width}|{min_height}|{int(require_landscape)}"
+    digest = hashlib.sha1(rule_sig.encode("utf-8")).hexdigest()[:10]
     filename = f"{prefix}_{digest}.webp"
     dest_path = images_dir / filename
     if dest_path.exists() and dest_path.stat().st_size > 0:
@@ -346,11 +462,21 @@ def descargar_y_optimizar_webp(
         except Exception:
             return ""
     else:
+        parsed = urllib.parse.urlparse(url)
+        host_low = (parsed.netloc or "").lower()
+        if any(k in host_low for k in ("cdninstagram", "fbcdn", "instagram")):
+            referer = "https://www.instagram.com/"
+        elif parsed.scheme in ("http", "https") and parsed.netloc:
+            referer = f"{parsed.scheme}://{parsed.netloc}/"
+        else:
+            referer = ""
+
         headers = {
             "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
-            "Referer": "https://www.instagram.com/",
             "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
         }
+        if referer:
+            headers["Referer"] = referer
         try:
             resp = requests.get(url, headers=headers, timeout=timeout)
             if resp.status_code == 200 and resp.content and len(resp.content) > 200:
@@ -359,24 +485,51 @@ def descargar_y_optimizar_webp(
             print(f"[WebP Downloader] No se pudo descargar {url[:80]} ({e})")
             return ""
 
-    if raw_bytes and _guardar_bytes_como_webp(raw_bytes, dest_path, max_width=max_width, quality=quality):
+    if raw_bytes and _guardar_bytes_como_webp(
+        raw_bytes,
+        dest_path,
+        max_width=max_width,
+        quality=quality,
+        min_width=min_width,
+        min_height=min_height,
+        require_landscape=require_landscape,
+    ):
         return f"images/{filename}"
     return ""
 
 
-def optimizar_imagenes_en_paralelo(urls: List[str], images_dir: Path, max_width: int = 1000) -> Dict[str, str]:
-    """Descarga y optimiza a WebP todas las URLs en paralelo, devolviendo {url_original: 'images/...webp'}."""
+def optimizar_imagenes_en_paralelo(
+    urls: List[str],
+    images_dir: Path,
+    max_width: int = 1000,
+    url_rules: Optional[Dict[str, Dict[str, Any]]] = None,
+) -> Dict[str, str]:
+    """Descarga y optimiza a WebP todas las URLs en paralelo, aplicando reglas opcionales de calidad por URL."""
     unique_urls = list(dict.fromkeys([u for u in urls if u and isinstance(u, str)]))
     if not unique_urls:
         return {}
 
+    url_rules = url_rules or {}
     images_dir.mkdir(parents=True, exist_ok=True)
     mapping: Dict[str, str] = {}
     with ThreadPoolExecutor(max_workers=min(8, len(unique_urls))) as pool:
-        futures = {
-            pool.submit(descargar_y_optimizar_webp, u, images_dir, "media", max_width): u
-            for u in unique_urls
-        }
+        futures = {}
+        for u in unique_urls:
+            rule = url_rules.get(u, {})
+            futures[
+                pool.submit(
+                    descargar_y_optimizar_webp,
+                    u,
+                    images_dir,
+                    rule.get("prefix", "media"),
+                    rule.get("max_width", max_width),
+                    82,
+                    12,
+                    int(rule.get("min_width", 0)),
+                    int(rule.get("min_height", 0)),
+                    bool(rule.get("require_landscape", False)),
+                )
+            ] = u
         for f in futures:
             orig = futures[f]
             try:
@@ -861,15 +1014,16 @@ def estructurar_contenido_con_gemini(
     cliente_gemini=None,
     web_info: Optional[Dict[str, Any]] = None,
     lead: Optional[Dict[str, Any]] = None,
-    plantilla_seleccionada: Optional[str] = None
+    plantilla_seleccionada: Optional[str] = None,
+    skip_gemini: bool = False
 ) -> Dict[str, Any]:
     """
     Convierte la identidad de Instagram o la información de la web oficial existente en una arquitectura web completa y persuasiva.
-    Si Gemini está saturado o sin cuota, aplica el motor semántico local por categoría.
+    Si Gemini está saturado o sin cuota (o skip_gemini=True por fast-path de agente), aplica el motor semántico local por categoría.
     """
     categoria_clean = limpiar_categoria(categoria)
 
-    # Si tenemos cliente Gemini disponible
+    # Si tenemos cliente Gemini disponible (y no estamos en fast-path con contenido enriquecido de agente)
     es_dental = _es_clinica_dental(categoria, nombre, "", plantilla_seleccionada or "")
     lead = lead or {}
     gmaps_context = ""
@@ -880,6 +1034,8 @@ DATOS DE GOOGLE / GOOGLE MAPS:
 - Valoración Google: {lead.get('rating', '')} ({lead.get('reviews_count', 0)} reseñas)
 """
     try:
+        if skip_gemini:
+            raise RuntimeError("Fast-path activo: contenido_enriquecido provisto por agente")
         from gemini_service import generar_con_gemini_cascade
         posts_text = "\n".join([f"- Post {i+1}: {p.get('caption', '')[:100]}" for i, p in enumerate(ig_posts[:6])])
         
@@ -1209,7 +1365,12 @@ def generar_web_comercio(
             ig_data["avatar_url"] = web_info["imagenes"][0]
             ig_data["avatar"] = web_info["imagenes"][0]
 
-    # 3. Estructurar contenidos, copy persuasivo y decisiones de diseño con Gemini
+    # 3. Estructurar contenidos, copy persuasivo y decisiones de diseño con Gemini (o fast-path si Muse ya envió contenido estructurado)
+    use_fast_path = bool(enr.get("skip_gemini")) or (
+        isinstance(enr.get("servicios"), list)
+        and len(enr["servicios"]) >= 3
+        and bool(enr.get("about_texto") or enr.get("equipo") or enr.get("subtitulo"))
+    )
     web_content = estructurar_contenido_con_gemini(
         nombre=nombre,
         categoria=categoria,
@@ -1219,20 +1380,66 @@ def generar_web_comercio(
         cliente_gemini=cliente_gemini,
         web_info=web_info,
         lead=lead,
-        plantilla_seleccionada=plantilla_seleccionada
+        plantilla_seleccionada=plantilla_seleccionada,
+        skip_gemini=use_fast_path
     )
+
+    # Propagar logo / horarios / redes detectados de la web antigua si existen
+    if web_info.get("logo_url") and not web_content.get("logo_url"):
+        web_content["logo_url"] = web_info["logo_url"]
+    if web_info.get("horarios_detectados") and not web_content.get("horarios_lista"):
+        web_content["horarios_lista"] = web_info["horarios_detectados"][:4]
+    if web_info.get("redes_sociales") and not web_content.get("redes_sociales"):
+        web_content["redes_sociales"] = dict(web_info["redes_sociales"])
+
+    es_dental_ctx = _es_clinica_dental(categoria, nombre, web_content.get("subnicho_cultural", ""), plantilla_seleccionada or "")
 
     # 3.0 Inyectar contenido enriquecido enviado explícitamente por el agente (Muse)
     if enr:
-        es_dental_enr = _es_clinica_dental(categoria, nombre, web_content.get("subnicho_cultural", ""), plantilla_seleccionada or "")
         for k_txt in (
             "titular", "titular_normal", "titular_cursiva", "subtitulo",
             "about_titular_antes", "about_titular_cursiva", "about_titular_despues",
             "about_texto", "sobre_nosotros", "cta_titular", "cta_subtitulo",
-            "tagline_footer", "categoria_clean", "badge_status"
+            "tagline_footer", "categoria_clean", "badge_status",
+            "registro_sanitario", "financiacion"
         ):
             if enr.get(k_txt):
                 web_content[k_txt] = enr[k_txt]
+
+        # Imágenes explícitas de Muse (pasarán por el filtro de calidad Pillow en el paso 4)
+        for k_img in ("logo_url", "hero_image_url", "about_image_url", "cta_image_url"):
+            if isinstance(enr.get(k_img), str) and enr[k_img].strip().startswith("http"):
+                web_content[k_img] = enr[k_img].strip()
+
+        if isinstance(enr.get("testimonial_photos"), list) and len(enr["testimonial_photos"]) > 0:
+            tp_clean = [u.strip() for u in enr["testimonial_photos"] if isinstance(u, str) and u.strip().startswith("http")]
+            if tp_clean:
+                web_content["testimonial_photos"] = tp_clean[:2]
+
+        if isinstance(enr.get("horarios_lista"), list) and len(enr["horarios_lista"]) > 0:
+            web_content["horarios_lista"] = [str(h).strip() for h in enr["horarios_lista"] if str(h).strip()][:6]
+
+        if isinstance(enr.get("mutuas"), list) and len(enr["mutuas"]) > 0:
+            web_content["mutuas"] = [str(m).strip() for m in enr["mutuas"] if str(m).strip()][:12]
+
+        if isinstance(enr.get("redes_sociales"), dict) and enr["redes_sociales"]:
+            merged_rs = dict(web_content.get("redes_sociales") or {})
+            for rk, rv in enr["redes_sociales"].items():
+                if isinstance(rv, str) and rv.strip().startswith("http"):
+                    merged_rs[rk.lower()] = rv.strip()
+            web_content["redes_sociales"] = merged_rs
+
+        if isinstance(enr.get("galeria"), list) and len(enr["galeria"]) > 0:
+            gal_in = []
+            for g_item in enr["galeria"][:8]:
+                if isinstance(g_item, str) and g_item.strip().startswith("http"):
+                    gal_in.append({"url": g_item.strip(), "caption": f"Instalaciones de {nombre}"})
+                elif isinstance(g_item, dict):
+                    g_url = (g_item.get("url") or g_item.get("imagen") or g_item.get("image_url") or "").strip()
+                    if g_url.startswith("http"):
+                        gal_in.append({"url": g_url, "caption": (g_item.get("caption") or g_item.get("titulo") or f"Instalaciones de {nombre}").strip()})
+            if gal_in:
+                web_content["galeria"] = gal_in
 
         if isinstance(enr.get("servicios"), list) and len(enr["servicios"]) > 0:
             srv_in = []
@@ -1243,7 +1450,7 @@ def generar_web_comercio(
                     item = dict(item)
                 else:
                     continue
-                if not item.get("imagen") and es_dental_enr:
+                if not item.get("imagen") and es_dental_ctx:
                     item["imagen"] = DENTAL_EDITORIAL_STOCK["treatments"][idx % len(DENTAL_EDITORIAL_STOCK["treatments"])]
                 elif not item.get("imagen") and idx < len(ig_data.get("posts", [])):
                     item["imagen"] = ig_data["posts"][idx].get("image_url", "")
@@ -1257,7 +1464,7 @@ def generar_web_comercio(
                 if not isinstance(item, dict):
                     continue
                 doc = dict(item)
-                if not doc.get("imagen") and es_dental_enr:
+                if not doc.get("imagen") and es_dental_ctx:
                     doc["imagen"] = DENTAL_EDITORIAL_STOCK["team"][idx % len(DENTAL_EDITORIAL_STOCK["team"])]
                 eq_in.append(doc)
             if eq_in:
@@ -1269,7 +1476,7 @@ def generar_web_comercio(
                 if not isinstance(item, dict):
                     continue
                 t_item = dict(item)
-                if not t_item.get("avatar") and es_dental_enr:
+                if not t_item.get("avatar") and es_dental_ctx:
                     t_item["avatar"] = DENTAL_EDITORIAL_STOCK["avatars"][idx % len(DENTAL_EDITORIAL_STOCK["avatars"])]
                 tst_in.append(t_item)
             if tst_in:
@@ -1283,7 +1490,7 @@ def generar_web_comercio(
                 w_item = dict(item)
                 if not w_item.get("numero"):
                     w_item["numero"] = f"(0{idx + 1})"
-                if not w_item.get("imagen") and es_dental_enr:
+                if not w_item.get("imagen") and es_dental_ctx:
                     w_item["imagen"] = DENTAL_EDITORIAL_STOCK["why_us"][idx % len(DENTAL_EDITORIAL_STOCK["why_us"])]
                 why_in.append(w_item)
             if why_in:
@@ -1340,55 +1547,68 @@ def generar_web_comercio(
     images_dir = demo_dir / "images"
 
     urls_a_descargar = []
-    if web_content.get("hero_image_url"):
-        urls_a_descargar.append(web_content["hero_image_url"])
-    if web_content.get("detalle_image_url"):
-        urls_a_descargar.append(web_content["detalle_image_url"])
-    if web_content.get("about_image_url"):
-        urls_a_descargar.append(web_content["about_image_url"])
-    if web_content.get("cta_image_url"):
-        urls_a_descargar.append(web_content["cta_image_url"])
-    for tp in web_content.get("testimonial_photos", []):
-        if tp:
-            urls_a_descargar.append(tp)
-    for w_item in web_content.get("por_que_nosotros", []):
-        if w_item.get("imagen"):
-            urls_a_descargar.append(w_item["imagen"])
-    for t_item in web_content.get("testimonios", []):
-        if t_item.get("avatar"):
-            urls_a_descargar.append(t_item["avatar"])
-    for eq_item in web_content.get("equipo", []):
-        if eq_item.get("imagen"):
-            urls_a_descargar.append(eq_item["imagen"])
-    if ig_data.get("avatar_url"):
-        urls_a_descargar.append(ig_data["avatar_url"])
-    if ig_data.get("avatar"):
-        urls_a_descargar.append(ig_data["avatar"])
-    for p in ig_data.get("posts", []):
-        if p.get("image_url"):
-            urls_a_descargar.append(p["image_url"])
-    for s in web_content.get("servicios", []):
-        if s.get("imagen"):
-            urls_a_descargar.append(s["imagen"])
+    url_rules: Dict[str, Dict[str, Any]] = {}
 
-    # Descarga y conversión concurrente a WebP (máx. 1200px para portadas editoriales nítidas)
-    webp_map = optimizar_imagenes_en_paralelo(urls_a_descargar, images_dir, max_width=1200)
+    def _queue_img(u: Optional[str], min_width: int = 0, require_landscape: bool = False, max_width: int = 1200, prefix: str = "media"):
+        if not u or not isinstance(u, str):
+            return
+        urls_a_descargar.append(u)
+        if u not in url_rules:
+            url_rules[u] = {
+                "min_width": min_width,
+                "require_landscape": require_landscape,
+                "max_width": max_width,
+                "prefix": prefix,
+            }
+
+    # Portada y CTA exigen alta resolución horizontal (>=1000px) en clínicas dentales
+    _queue_img(web_content.get("hero_image_url"), min_width=1000 if es_dental_ctx else 0, require_landscape=es_dental_ctx, max_width=1400, prefix="hero")
+    _queue_img(web_content.get("cta_image_url"), min_width=1000 if es_dental_ctx else 0, require_landscape=es_dental_ctx, max_width=1400, prefix="cta")
+    _queue_img(web_content.get("about_image_url"), min_width=360 if es_dental_ctx else 0, max_width=1000, prefix="about")
+    _queue_img(web_content.get("logo_url"), min_width=100, max_width=480, prefix="logo")
+    _queue_img(web_content.get("detalle_image_url"), max_width=1000)
+
+    for tp in web_content.get("testimonial_photos", []):
+        _queue_img(tp, min_width=360 if es_dental_ctx else 0, max_width=1000, prefix="test")
+    for g_item in web_content.get("galeria", []):
+        _queue_img(g_item.get("url"), min_width=360, max_width=1100, prefix="gal")
+    for w_item in web_content.get("por_que_nosotros", []):
+        _queue_img(w_item.get("imagen"), min_width=360 if es_dental_ctx else 0, max_width=1000, prefix="why")
+    for t_item in web_content.get("testimonios", []):
+        _queue_img(t_item.get("avatar"), min_width=100, max_width=300, prefix="av")
+    for eq_item in web_content.get("equipo", []):
+        _queue_img(eq_item.get("imagen"), min_width=320 if es_dental_ctx else 0, max_width=900, prefix="team")
+    _queue_img(ig_data.get("avatar_url"), max_width=512, prefix="avatar")
+    _queue_img(ig_data.get("avatar"), max_width=512, prefix="avatar")
+    for p in ig_data.get("posts", []):
+        _queue_img(p.get("image_url"), max_width=1000, prefix="post")
+    for s in web_content.get("servicios", []):
+        _queue_img(s.get("imagen"), min_width=320 if es_dental_ctx else 0, max_width=800, prefix="srv")
+
+    # Descarga y conversión concurrente a WebP aplicando reglas de calidad Pillow por slot
+    webp_map = optimizar_imagenes_en_paralelo(urls_a_descargar, images_dir, max_width=1200, url_rules=url_rules)
 
     def _is_local_img(val: str) -> bool:
         return bool(val and val.startswith("images/") and (demo_dir / val).exists())
 
-    if web_content.get("hero_image_url") in webp_map:
-        web_content["hero_image_url"] = webp_map[web_content["hero_image_url"]]
-    if web_content.get("detalle_image_url") in webp_map:
-        web_content["detalle_image_url"] = webp_map[web_content["detalle_image_url"]]
-    if web_content.get("about_image_url") in webp_map:
-        web_content["about_image_url"] = webp_map[web_content["about_image_url"]]
-    if web_content.get("cta_image_url") in webp_map:
-        web_content["cta_image_url"] = webp_map[web_content["cta_image_url"]]
+    for k_single in ("hero_image_url", "detalle_image_url", "about_image_url", "cta_image_url", "logo_url"):
+        if web_content.get(k_single) in webp_map:
+            web_content[k_single] = webp_map[web_content[k_single]]
+        elif k_single == "logo_url" and web_content.get("logo_url") and not _is_local_img(web_content["logo_url"]):
+            web_content["logo_url"] = ""
+
     if web_content.get("testimonial_photos"):
         web_content["testimonial_photos"] = [
-            webp_map.get(tp, tp) for tp in web_content["testimonial_photos"]
+            webp_map.get(tp, "") for tp in web_content["testimonial_photos"]
         ]
+    if web_content.get("galeria"):
+        gal_ok = []
+        for g_item in web_content["galeria"]:
+            rel_g = webp_map.get(g_item.get("url", ""), "")
+            if _is_local_img(rel_g):
+                gal_ok.append({"url": rel_g, "caption": g_item.get("caption", "")})
+        web_content["galeria"] = gal_ok
+
     for w_item in web_content.get("por_que_nosotros", []):
         if w_item.get("imagen") in webp_map:
             w_item["imagen"] = webp_map[w_item["imagen"]]
@@ -1463,6 +1683,50 @@ def generar_web_comercio(
             posts_validos.append(extra_post)
 
     ig_data["posts"] = posts_validos
+
+    # Garantía de calidad editorial en clínicas dentales:
+    # Si alguna foto real de la web antigua falló o no superó el filtro de resolución Pillow, usar stock europeo-español en WebP local.
+    if es_dental_ctx:
+        if not _is_local_img(web_content.get("hero_image_url", "")):
+            rel = descargar_y_optimizar_webp(DENTAL_EDITORIAL_STOCK["hero"], images_dir, prefix="hero", max_width=1400, timeout=10)
+            if rel:
+                web_content["hero_image_url"] = rel
+        if not _is_local_img(web_content.get("about_image_url", "")):
+            rel = descargar_y_optimizar_webp(DENTAL_EDITORIAL_STOCK["about"], images_dir, prefix="about", max_width=1000, timeout=10)
+            if rel:
+                web_content["about_image_url"] = rel
+        if not _is_local_img(web_content.get("cta_image_url", "")):
+            rel = descargar_y_optimizar_webp(DENTAL_EDITORIAL_STOCK["cta"], images_dir, prefix="cta", max_width=1400, timeout=10)
+            if rel:
+                web_content["cta_image_url"] = rel
+        for idx, eq_item in enumerate(web_content.get("equipo", [])):
+            if not _is_local_img(eq_item.get("imagen", "")):
+                fb_u = DENTAL_EDITORIAL_STOCK["team"][idx % len(DENTAL_EDITORIAL_STOCK["team"])]
+                rel = descargar_y_optimizar_webp(fb_u, images_dir, prefix="team", max_width=900, timeout=10)
+                if rel:
+                    eq_item["imagen"] = rel
+        for idx, w_item in enumerate(web_content.get("por_que_nosotros", [])):
+            if not _is_local_img(w_item.get("imagen", "")):
+                fb_u = DENTAL_EDITORIAL_STOCK["why_us"][idx % len(DENTAL_EDITORIAL_STOCK["why_us"])]
+                rel = descargar_y_optimizar_webp(fb_u, images_dir, prefix="why", max_width=1000, timeout=10)
+                if rel:
+                    w_item["imagen"] = rel
+        for idx, t_item in enumerate(web_content.get("testimonios", [])):
+            if not _is_local_img(t_item.get("avatar", "")):
+                fb_u = DENTAL_EDITORIAL_STOCK["avatars"][idx % len(DENTAL_EDITORIAL_STOCK["avatars"])]
+                rel = descargar_y_optimizar_webp(fb_u, images_dir, prefix="av", max_width=300, timeout=10)
+                if rel:
+                    t_item["avatar"] = rel
+        tp_list = list(web_content.get("testimonial_photos") or [])
+        while len(tp_list) < 2:
+            tp_list.append("")
+        for idx in range(2):
+            if not _is_local_img(tp_list[idx]):
+                fb_u = DENTAL_EDITORIAL_STOCK["testimonial_photos"][idx % len(DENTAL_EDITORIAL_STOCK["testimonial_photos"])]
+                rel = descargar_y_optimizar_webp(fb_u, images_dir, prefix="test", max_width=1000, timeout=10)
+                if rel:
+                    tp_list[idx] = rel
+        web_content["testimonial_photos"] = tp_list
 
     # Validar hero / detalle con los posts locales disponibles si quedaron sin optimizar
     if not _is_local_img(web_content.get("hero_image_url", "")) and posts_validos:
