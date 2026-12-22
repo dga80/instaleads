@@ -1118,15 +1118,36 @@ Responde ÚNICAMENTE con el objeto JSON válido:
             s["imagen"] = DENTAL_EDITORIAL_STOCK["treatments"][i % len(DENTAL_EDITORIAL_STOCK["treatments"])]
     return res_fallback
 
-def generar_web_comercio(lead: Dict[str, Any], cliente_gemini=None, plantilla_seleccionada: str = None) -> Dict[str, Any]:
+def generar_web_comercio(
+    lead: Dict[str, Any],
+    cliente_gemini=None,
+    plantilla_seleccionada: str = None,
+    contenido_enriquecido: Optional[Dict[str, Any]] = None
+) -> Dict[str, Any]:
     """
     Ejecuta el pipeline completo de generación de Web Demo:
-    1. Si tiene web oficial propia, extrae contenidos y fotos de su sitio web actual.
-    2. Extrae fotos, bio y datos de Instagram (Apify / Curated).
-    3. Estructura el contenido persuasivo y decisiones UX/UI con Gemini enfocadas a rediseño mobile-first o nueva web.
-    4. Sintetiza el Design System estilo Stitch con tokens cromáticos y tipográficos (respetando plantilla elegida).
-    5. Compila el index.html y lo prepara para despliegue en GitHub Pages.
+    1. Si se aporta contenido_enriquecido (desde Muse/agente), enriquece los datos base del lead.
+    2. Si tiene web oficial propia, extrae contenidos y fotos de su sitio web actual.
+    3. Extrae fotos, bio y datos de Instagram (Apify / Curated).
+    4. Estructura el contenido persuasivo y decisiones UX/UI con Gemini (priorizando contenido_enriquecido si viene).
+    5. Sintetiza el Design System estilo Stitch con tokens cromáticos y tipográficos (respetando plantilla elegida).
+    6. Compila el index.html y lo prepara para despliegue en Cloudflare Pages.
     """
+    lead = dict(lead or {})
+    enr = dict(contenido_enriquecido or {}) if isinstance(contenido_enriquecido, dict) else {}
+
+    # Aplicar overrides de ficha de negocio enviados por el agente (IG, Maps, web antigua, etc.)
+    for k_lead in (
+        "nombre", "categoria", "ciudad", "direccion", "codigo_postal",
+        "telefono", "email", "horario", "rating", "reviews_count",
+        "instagram_url", "instagram_handle", "web_detectada", "google_maps_url"
+    ):
+        val = enr.get(k_lead)
+        if val not in (None, "", []):
+            lead[k_lead] = val
+            if k_lead == "web_detectada":
+                lead["tiene_web"] = True
+
     nombre = lead.get("nombre", "Comercio Local")
     categoria = lead.get("categoria", "Comercio")
     ciudad = lead.get("ciudad", "España")
@@ -1200,6 +1221,73 @@ def generar_web_comercio(lead: Dict[str, Any], cliente_gemini=None, plantilla_se
         lead=lead,
         plantilla_seleccionada=plantilla_seleccionada
     )
+
+    # 3.0 Inyectar contenido enriquecido enviado explícitamente por el agente (Muse)
+    if enr:
+        es_dental_enr = _es_clinica_dental(categoria, nombre, web_content.get("subnicho_cultural", ""), plantilla_seleccionada or "")
+        for k_txt in (
+            "titular", "titular_normal", "titular_cursiva", "subtitulo",
+            "about_titular_antes", "about_titular_cursiva", "about_titular_despues",
+            "about_texto", "sobre_nosotros", "cta_titular", "cta_subtitulo",
+            "tagline_footer", "categoria_clean", "badge_status"
+        ):
+            if enr.get(k_txt):
+                web_content[k_txt] = enr[k_txt]
+
+        if isinstance(enr.get("servicios"), list) and len(enr["servicios"]) > 0:
+            srv_in = []
+            for idx, item in enumerate(enr["servicios"]):
+                if isinstance(item, str):
+                    item = {"nombre": item, "descripcion": ""}
+                elif isinstance(item, dict):
+                    item = dict(item)
+                else:
+                    continue
+                if not item.get("imagen") and es_dental_enr:
+                    item["imagen"] = DENTAL_EDITORIAL_STOCK["treatments"][idx % len(DENTAL_EDITORIAL_STOCK["treatments"])]
+                elif not item.get("imagen") and idx < len(ig_data.get("posts", [])):
+                    item["imagen"] = ig_data["posts"][idx].get("image_url", "")
+                srv_in.append(item)
+            if srv_in:
+                web_content["servicios"] = srv_in
+
+        if isinstance(enr.get("equipo"), list) and len(enr["equipo"]) > 0:
+            eq_in = []
+            for idx, item in enumerate(enr["equipo"]):
+                if not isinstance(item, dict):
+                    continue
+                doc = dict(item)
+                if not doc.get("imagen") and es_dental_enr:
+                    doc["imagen"] = DENTAL_EDITORIAL_STOCK["team"][idx % len(DENTAL_EDITORIAL_STOCK["team"])]
+                eq_in.append(doc)
+            if eq_in:
+                web_content["equipo"] = eq_in
+
+        if isinstance(enr.get("testimonios"), list) and len(enr["testimonios"]) > 0:
+            tst_in = []
+            for idx, item in enumerate(enr["testimonios"]):
+                if not isinstance(item, dict):
+                    continue
+                t_item = dict(item)
+                if not t_item.get("avatar") and es_dental_enr:
+                    t_item["avatar"] = DENTAL_EDITORIAL_STOCK["avatars"][idx % len(DENTAL_EDITORIAL_STOCK["avatars"])]
+                tst_in.append(t_item)
+            if tst_in:
+                web_content["testimonios"] = tst_in
+
+        if isinstance(enr.get("por_que_nosotros"), list) and len(enr["por_que_nosotros"]) > 0:
+            why_in = []
+            for idx, item in enumerate(enr["por_que_nosotros"]):
+                if not isinstance(item, dict):
+                    continue
+                w_item = dict(item)
+                if not w_item.get("numero"):
+                    w_item["numero"] = f"(0{idx + 1})"
+                if not w_item.get("imagen") and es_dental_enr:
+                    w_item["imagen"] = DENTAL_EDITORIAL_STOCK["why_us"][idx % len(DENTAL_EDITORIAL_STOCK["why_us"])]
+                why_in.append(w_item)
+            if why_in:
+                web_content["por_que_nosotros"] = why_in
 
     if plantilla_seleccionada:
         web_content["arquetipo_diseno"] = plantilla_seleccionada

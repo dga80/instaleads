@@ -35,6 +35,7 @@ class AuditWebRequest(BaseModel):
 class GenerateDemoRequest(BaseModel):
     plantilla: Optional[str] = Field(default=None, max_length=80)
     force: bool = False
+    contenido_enriquecido: Optional[Dict[str, Any]] = None
 
 
 def verify_agent_auth(request: Request) -> str:
@@ -384,7 +385,12 @@ def create_agent_router(
             "lead": _lead_summary(_enrich_lead(lead, tracking_stats, calcular_prioridad_lead)),
         }
 
-    async def _generate_demo_impl(osm_id: str, plantilla: Optional[str] = None, force: bool = False) -> Dict[str, Any]:
+    async def _generate_demo_impl(
+        osm_id: str,
+        plantilla: Optional[str] = None,
+        force: bool = False,
+        contenido_enriquecido: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
         lead = obtener_lead_db(osm_id)
         if not lead:
             raise HTTPException(status_code=404, detail="Lead no encontrado.")
@@ -419,6 +425,7 @@ def create_agent_router(
             dict(lead),
             cliente_gemini=cliente_gemini,
             plantilla_seleccionada=plantilla,
+            contenido_enriquecido=contenido_enriquecido,
         )
         slug = res["slug"]
         rendered_html = res["rendered_html"]
@@ -564,6 +571,7 @@ def create_agent_router(
             osm_id,
             plantilla=body.plantilla if body else None,
             force=bool(body.force) if body else False,
+            contenido_enriquecido=body.contenido_enriquecido if body else None,
         )
 
     @router.get("/agent/tracking", dependencies=[Depends(verify_agent_auth)])
@@ -639,13 +647,45 @@ def create_agent_router(
         },
         {
             "name": "generate_demo_site",
-            "description": "Genera y publica en Cloudflare Pages la web demo personalizada de un lead (idempotente por defecto; usa force=true solo para regenerar).",
+            "description": "Genera y publica en Cloudflare Pages la web demo personalizada de un lead (idempotente por defecto; usa force=true solo para regenerar). Acepta contenido_enriquecido opcional para inyectar datos reales investigados (equipo, tratamientos, horarios, reseñas, teléfonos, textos).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "osm_id": {"type": "string"},
                     "plantilla": {"type": "string"},
                     "force": {"type": "boolean", "default": False},
+                    "contenido_enriquecido": {
+                        "type": "object",
+                        "description": "Datos reales investigados por el agente para personalizar la web sin datos genéricos.",
+                        "properties": {
+                            "nombre": {"type": "string"},
+                            "direccion": {"type": "string"},
+                            "ciudad": {"type": "string"},
+                            "codigo_postal": {"type": "string"},
+                            "telefono": {"type": "string"},
+                            "email": {"type": "string"},
+                            "horario": {"type": "string"},
+                            "rating": {"type": "number"},
+                            "reviews_count": {"type": "integer"},
+                            "instagram_url": {"type": "string"},
+                            "web_detectada": {"type": "string"},
+                            "google_maps_url": {"type": "string"},
+                            "titular_normal": {"type": "string"},
+                            "titular_cursiva": {"type": "string"},
+                            "subtitulo": {"type": "string"},
+                            "about_titular_antes": {"type": "string"},
+                            "about_titular_cursiva": {"type": "string"},
+                            "about_titular_despues": {"type": "string"},
+                            "about_texto": {"type": "string"},
+                            "cta_titular": {"type": "string"},
+                            "cta_subtitulo": {"type": "string"},
+                            "tagline_footer": {"type": "string"},
+                            "servicios": {"type": "array", "items": {"type": "object"}},
+                            "equipo": {"type": "array", "items": {"type": "object"}},
+                            "testimonios": {"type": "array", "items": {"type": "object"}},
+                            "por_que_nosotros": {"type": "array", "items": {"type": "object"}}
+                        }
+                    }
                 },
                 "required": ["osm_id"],
             },
@@ -751,10 +791,12 @@ def create_agent_router(
                 elif tool_name == "audit_lead_web":
                     result = _audit_lead_web_impl(str(args["osm_id"]), url_override=args.get("url"))
                 elif tool_name == "generate_demo_site":
+                    enriched_payload = args.get("contenido_enriquecido") or args.get("custom_data")
                     result = await _generate_demo_impl(
                         str(args["osm_id"]),
                         plantilla=args.get("plantilla"),
                         force=bool(args.get("force", False)),
+                        contenido_enriquecido=enriched_payload,
                     )
                 elif tool_name == "get_demo_tracking":
                     result = _get_tracking_impl(
