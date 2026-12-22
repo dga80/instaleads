@@ -1977,10 +1977,12 @@ def _auditar_calidad_web(url: str, timeout: float = 4.5) -> Dict[str, Any]:
     resp = None
     ultimo_error = "No responde"
     ssl_fallo = False
+    es_antibot_red = False
+    antibot_codes = {403, 406, 429, 503}
     for try_url in candidatos:
         try:
             r = requests.get(try_url, headers=headers, timeout=timeout, allow_redirects=True, stream=True)
-            if r.status_code < 400 or r.status_code == 403:
+            if r.status_code < 400 or r.status_code in antibot_codes:
                 resp = r
                 break
             ultimo_error = f"HTTP {r.status_code}"
@@ -1993,27 +1995,57 @@ def _auditar_calidad_web(url: str, timeout: float = 4.5) -> Dict[str, Any]:
             msg = str(exc).lower()
             if "nodename" in msg or "name or service not known" in msg or "failed to resolve" in msg or "getaddrinfo" in msg:
                 ultimo_error = "Dominio no resuelve (DNS)"
+            elif "remotedisconnected" in msg or "connection aborted" in msg or "connection reset" in msg:
+                es_antibot_red = True
+                ultimo_error = "No verificable (conexión cerrada por servidor/anti-robots)"
+                break
             else:
                 ultimo_error = "Conexión rechazada"
         except requests.exceptions.Timeout:
-            ultimo_error = "Timeout"
+            es_antibot_red = True
+            ultimo_error = "No verificable (timeout / posible bloqueo anti-robots)"
         except Exception:
             ultimo_error = "Error de conexión"
 
+    fecha_audit = datetime.now().strftime("%Y-%m-%d %H:%M")
     if resp is None:
-        return {"activa": False, "caida": True, "antigua": False, "score_obsolescencia": 100, "motivo": ultimo_error, "issues": [ultimo_error], "final_url": ""}
+        if es_antibot_red:
+            return {
+                "activa": True,
+                "caida": False,
+                "antigua": False,
+                "antibot": True,
+                "no_verificable": True,
+                "score_obsolescencia": 0,
+                "motivo": ultimo_error,
+                "issues": [],
+                "final_url": raw,
+                "evidencia": {"status_code": 0, "antibot": True, "no_verificable": True, "motivo": ultimo_error, "fecha": fecha_audit},
+            }
+        return {
+            "activa": False,
+            "caida": True,
+            "antigua": False,
+            "antibot": False,
+            "no_verificable": False,
+            "score_obsolescencia": 100,
+            "motivo": ultimo_error,
+            "issues": [ultimo_error],
+            "final_url": "",
+            "evidencia": {"status_code": 0, "antibot": False, "no_verificable": False, "motivo": ultimo_error, "fecha": fecha_audit},
+        }
 
-    # Leer primeros ~45 KB para inspeccionar señales sin descargar páginas pesadas
+    # Leer hasta </head> o máx ~600 KB (webs Divi/WP Rocket inyectan CSS antes de <meta name="viewport">)
     html = ""
     try:
         chunks = []
         total = 0
-        for chunk in resp.iter_content(chunk_size=8192, decode_unicode=False):
+        for chunk in resp.iter_content(chunk_size=16384, decode_unicode=False):
             if not chunk:
                 continue
             chunks.append(chunk)
             total += len(chunk)
-            if total >= 45000:
+            if total >= 600000 or b"</head>" in chunk.lower():
                 break
         raw_bytes = b"".join(chunks)
         html = raw_bytes.decode(resp.encoding or "utf-8", errors="ignore")
@@ -2023,13 +2055,70 @@ def _auditar_calidad_web(url: str, timeout: float = 4.5) -> Dict[str, Any]:
         final_url = str(getattr(resp, "url", "") or raw)
         status_code = int(getattr(resp, "status_code", 200) or 200)
         content_type = str(resp.headers.get("content-type", "") or "").lower()
+        resp_headers_low = {str(k).lower(): str(v).lower() for k, v in (resp.headers or {}).items()}
         resp.close()
 
-    if status_code == 403:
-        # Bloqueo WAF/Cloudflare: la web existe y está protegida
-        return {"activa": True, "caida": False, "antigua": False, "score_obsolescencia": 0, "motivo": "", "issues": [], "final_url": final_url}
-
     html_low = html.lower()
+    antibot_markers = [
+        "just a moment...",
+        "checking your browser",
+        "checking the site connection security",
+        "robot challenge",
+        "security check",
+        "challenge-platform",
+        "__cf_chl_",
+        "attention required! | cloudflare",
+        "enable javascript and cookies to continue",
+        "cf-browser-verification",
+        "cf_chl_opt",
+        "sgcaptcha",
+        "imunify360",
+        "bot protection",
+        "incapsula incident id",
+        "datadome",
+        "sucuri website firewall",
+        "wordfence",
+        "access denied |",
+        "please verify you are a human",
+    ]
+    has_antibot_header = (
+        resp_headers_low.get("cf-mitigated") == "challenge"
+        or "datadome" in resp_headers_low.get("server", "")
+        or "sucuri" in resp_headers_low.get("server", "")
+        or "x-sucuri-id" in resp_headers_low
+        or "x-iinfo" in resp_headers_low
+    )
+    has_antibot_html = any(m in html_low for m in antibot_markers)
+
+    if status_code in (403, 406, 429) or (status_code == 503 and (has_antibot_header or has_antibot_html or "cloudflare" in resp_headers_low.get("server", ""))) or has_antibot_html:
+        motivo_ab = f"No verificable: protección anti-robots / WAF (HTTP {status_code})"
+        return {
+            "activa": True,
+            "caida": False,
+            "antigua": False,
+            "antibot": True,
+            "no_verificable": True,
+            "score_obsolescencia": 0,
+            "motivo": motivo_ab,
+            "issues": [],
+            "final_url": final_url,
+            "evidencia": {"status_code": status_code, "antibot": True, "no_verificable": True, "motivo": motivo_ab, "fecha": fecha_audit},
+        }
+
+    if status_code >= 500:
+        return {
+            "activa": False,
+            "caida": True,
+            "antigua": False,
+            "antibot": False,
+            "no_verificable": False,
+            "score_obsolescencia": 100,
+            "motivo": f"HTTP {status_code}",
+            "issues": [f"HTTP {status_code}"],
+            "final_url": final_url,
+            "evidencia": {"status_code": status_code, "antibot": False, "no_verificable": False, "motivo": f"HTTP {status_code}", "fecha": fecha_audit},
+        }
+
     es_html = ("text/html" in content_type) or ("<html" in html_low) or ("<!doctype" in html_low)
     # Detectar parking / dominio en venta / servidor vacío
     parking_kws = [
@@ -2051,7 +2140,7 @@ def _auditar_calidad_web(url: str, timeout: float = 4.5) -> Dict[str, Any]:
         score += 40
         issues.append("Sin HTTPS seguro")
 
-    if es_html and not re.search(r'<meta[^>]+name=["\']viewport["\']', html, re.I):
+    if es_html and len(html) > 200 and not re.search(r'<meta[^>]+(?:name=["\']viewport["\']|content=["\'][^"\']*width\s*=\s*device-width)', html, re.I):
         score += 40
         issues.append("No adaptada a móvil (sin viewport)")
 
@@ -2107,10 +2196,13 @@ def _auditar_calidad_web(url: str, timeout: float = 4.5) -> Dict[str, Any]:
         "activa": True,
         "caida": False,
         "antigua": antigua,
+        "antibot": False,
+        "no_verificable": False,
         "score_obsolescencia": min(100, score),
         "motivo": motivo,
         "issues": issues,
         "final_url": final_url,
+        "evidencia": {"status_code": status_code, "antibot": False, "no_verificable": False, "motivo": motivo or "OK", "fecha": fecha_audit},
     }
 
 

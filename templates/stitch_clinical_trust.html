@@ -293,7 +293,7 @@
   {'nombre': 'Alejandro Ruiz', 'tratamiento': 'Carillas dentales', 'puntuacion': 5.0, 'texto': 'Buscaba un resultado armónico y natural, nada artificial. El diseño previo me dio seguridad y hoy no paro de sonreír.', 'avatar': 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=240&auto=format&fit=crop&q=80'},
   {'nombre': 'Paula Sánchez', 'tratamiento': 'Ortodoncia invisible', 'puntuacion': 5.0, 'texto': 'Todo facilidades con las revisiones y el seguimiento digital. Se nota cuando un equipo cuida cada detalle del paciente.', 'avatar': 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=240&auto=format&fit=crop&q=80'}
 ] %}
-{% set testimonios_list = (web.testimonios if web.testimonios and (web.testimonios|length > 0) else default_testimonios) %}
+{% set testimonios_list = (web.testimonios if web.testimonios is defined else default_testimonios) %}
 {% set test_photos = web.testimonial_photos or ['https://images.unsplash.com/photo-1606811841689-23dfddce3e95?w=1000&auto=format&fit=crop&q=85', 'https://images.unsplash.com/photo-1609840114035-3c981b782dfe?w=800&auto=format&fit=crop&q=85'] %}
 
 {% set default_equipo = [
@@ -303,7 +303,7 @@
   {'prefijo': 'Dr.', 'nombre': 'Javier Delgado', 'cargo': 'Endodoncia & Conservadora', 'especialidades': ['Endodoncia microscópica', 'Conservadora', 'Urgencias dentales'], 'bio': 'Dedicado a preservar la estructura natural del diente mediante microscopía clínica y técnicas indoloras.', 'imagen': 'https://images.unsplash.com/photo-1588776813677-77aaf5595b83?w=800&auto=format&fit=crop&q=85'},
   {'prefijo': 'Dra.', 'nombre': 'Carmen Vidal', 'cargo': 'Periodoncia & Prevención', 'especialidades': ['Periodoncia', 'Higiene avanzada', 'Mantenimiento bucodental'], 'bio': 'Acompaña a cada paciente en el cuidado integral de sus encías y la prevención a largo plazo con protocolos suaves.', 'imagen': 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=800&auto=format&fit=crop&q=85'}
 ] %}
-{% set equipo_list = (web.equipo if web.equipo and (web.equipo|length > 0) else default_equipo) %}
+{% set equipo_list = (web.equipo if web.equipo is defined else default_equipo) %}
 
 <!-- ==================== 1. HEADER / NAVBAR ==================== -->
 <header id="nova-header" class="nova-header fixed left-0 right-0 z-[9970]" style="top: var(--il-bar-h, 0px);">
@@ -316,8 +316,8 @@
       <a href="#nosotros" class="nova-link">{{ t.get('nav_about', 'Nosotros') }}</a>
       <a href="#servicios" class="nova-link">{{ t.get('nav_services', 'Tratamientos') }}</a>
       <a href="#por-que" class="nova-link">{{ t.get('nav_why', '¿Por qué?') }}</a>
-      <a href="#testimonios" class="nova-link">{{ t.get('nav_testimonials', 'Testimonios') }}</a>
-      <a href="#equipo" class="nova-link">{{ t.get('nav_team', 'Equipo') }}</a>
+      {% if testimonios_list and testimonios_list|length > 0 %}<a href="#testimonios" class="nova-link">{{ t.get('nav_testimonials', 'Testimonios') }}</a>{% endif %}
+      {% if equipo_list and equipo_list|length > 0 %}<a href="#equipo" class="nova-link">{{ t.get('nav_team', 'Equipo') }}</a>{% endif %}
       <a href="#contacto" class="nova-link">{{ t.get('nav_contact', 'Contacto') }}</a>
     </nav>
 
@@ -345,8 +345,8 @@
     <a href="#nosotros" class="mobile-nav-link hover:opacity-70 transition-opacity">{{ t.get('nav_about', 'Nosotros') }}</a>
     <a href="#servicios" class="mobile-nav-link hover:opacity-70 transition-opacity">{{ t.get('nav_services', 'Tratamientos') }}</a>
     <a href="#por-que" class="mobile-nav-link hover:opacity-70 transition-opacity">{{ t.get('sec_why', '¿Por qué nosotros?') }}</a>
-    <a href="#testimonios" class="mobile-nav-link hover:opacity-70 transition-opacity">{{ t.get('nav_testimonials', 'Testimonios') }}</a>
-    <a href="#equipo" class="mobile-nav-link hover:opacity-70 transition-opacity">{{ t.get('nav_team', 'Equipo') }}</a>
+    {% if testimonios_list and testimonios_list|length > 0 %}<a href="#testimonios" class="mobile-nav-link hover:opacity-70 transition-opacity">{{ t.get('nav_testimonials', 'Testimonios') }}</a>{% endif %}
+    {% if equipo_list and equipo_list|length > 0 %}<a href="#equipo" class="mobile-nav-link hover:opacity-70 transition-opacity">{{ t.get('nav_team', 'Equipo') }}</a>{% endif %}
     <a href="#contacto" class="mobile-nav-link hover:opacity-70 transition-opacity">{{ t.get('nav_contact', 'Contacto') }}</a>
   </nav>
 
@@ -490,7 +490,7 @@
         </div>
         <div class="lg:col-span-3">
           <p class="text-sm text-nova-ink/75 leading-relaxed">
-            {{ t.get('srv_sub', 'Desde estética dental e implantología hasta ortodoncia invisible, cada procedimiento se planifica a medida para tu comodidad.') }}
+            {{ t.get('srv_sub', 'Cada tratamiento se planifica de forma individualizada para cuidar tu salud bucodental y tu comodidad.') }}
           </p>
         </div>
       </div>
@@ -604,7 +604,7 @@
                   {{ item.numero or ('(0' ~ card_idx ~ ')') }}
                 </div>
                 <span class="lg:hidden text-xs font-medium text-nova-muted tracking-wide">
-                  {{ item.etiqueta or '(Excelencia Clínica)' }}
+                  {{ item.etiqueta or t.get('why_default_tag', '(Excelencia Clínica)') }}
                 </span>
               </div>
             </div>
@@ -622,7 +622,7 @@
                   <span class="w-1.5 h-1.5 rounded-full bg-nova-ink"></span>
                 </div>
                 <span class="text-xs sm:text-sm font-medium text-nova-muted tracking-wide">
-                  {{ item.etiqueta or '(Excelencia Clínica)' }}
+                  {{ item.etiqueta or t.get('why_default_tag', '(Excelencia Clínica)') }}
                 </span>
               </div>
             </div>
@@ -634,6 +634,7 @@
   </section>
 
   <!-- ==================== 6. TESTIMONIOS (4-COL EDITORIAL BENTO) ==================== -->
+  {% if testimonios_list and testimonios_list|length > 0 %}
   <section id="testimonios" class="bg-nova-gray pt-4 pb-24 sm:pb-36">
     <div class="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
       <!-- Header -->
@@ -675,7 +676,7 @@
             {% endif %}
             <div class="min-w-0">
               <div class="text-sm font-semibold text-nova-ink truncate">{{ t.nombre }}</div>
-              <div class="text-xs text-nova-muted truncate">{{ t.tratamiento or 'Paciente verificado' }}</div>
+              <div class="text-xs text-nova-muted truncate">{{ t.tratamiento or t.get('verified_patient', 'Paciente verificado') }}</div>
             </div>
           </div>
         </article>
@@ -723,7 +724,7 @@
             {% endif %}
             <div class="min-w-0">
               <div class="text-sm font-semibold text-nova-ink truncate">{{ t.nombre }}</div>
-              <div class="text-xs text-nova-muted truncate">{{ t.tratamiento or 'Paciente verificado' }}</div>
+              <div class="text-xs text-nova-muted truncate">{{ t.tratamiento or t.get('verified_patient', 'Paciente verificado') }}</div>
             </div>
           </div>
         </article>
@@ -749,7 +750,7 @@
             {% endif %}
             <div class="min-w-0">
               <div class="text-sm font-semibold text-nova-ink truncate">{{ t.nombre }}</div>
-              <div class="text-xs text-nova-muted truncate">{{ t.tratamiento or 'Paciente verificado' }}</div>
+              <div class="text-xs text-nova-muted truncate">{{ t.tratamiento or t.get('verified_patient', 'Paciente verificado') }}</div>
             </div>
           </div>
         </article>
@@ -762,8 +763,10 @@
       </div>
     </div>
   </section>
+  {% endif %}
 
   <!-- ==================== 7. EQUIPO (WHITE INTERACTIVE 3-COL SLIDER) ==================== -->
+  {% if equipo_list and equipo_list|length > 0 %}
   <section id="equipo" class="bg-white py-20 sm:py-28 lg:py-36">
     <div class="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
       <!-- Header -->
@@ -924,6 +927,7 @@
       </div>
     </div>
   </section>
+  {% endif %}
 
   <!-- ==================== 7.5 INSTALACIONES REALES (OPCIONAL) ==================== -->
   {% if web.galeria and web.galeria|length > 0 %}
@@ -1016,8 +1020,8 @@
           <li><a href="#nosotros" class="nova-link">{{ t.get('nav_about', 'Nosotros') }}</a></li>
           <li><a href="#servicios" class="nova-link">{{ t.get('nav_services', 'Tratamientos') }}</a></li>
           <li><a href="#por-que" class="nova-link">{{ t.get('sec_why', '¿Por qué nosotros?') }}</a></li>
-          <li><a href="#testimonios" class="nova-link">{{ t.get('nav_testimonials', 'Testimonios') }}</a></li>
-          <li><a href="#equipo" class="nova-link">{{ t.get('nav_team', 'Equipo') }}</a></li>
+          {% if testimonios_list and testimonios_list|length > 0 %}<li><a href="#testimonios" class="nova-link">{{ t.get('nav_testimonials', 'Testimonios') }}</a></li>{% endif %}
+          {% if equipo_list and equipo_list|length > 0 %}<li><a href="#equipo" class="nova-link">{{ t.get('nav_team', 'Equipo') }}</a></li>{% endif %}
         </ul>
       </div>
 
@@ -1038,8 +1042,8 @@
             {% for h_line in web.horarios_lista[:4] %}
             <li class="text-xs text-nova-muted">{{ h_line }}</li>
             {% endfor %}
-          {% else %}
-            <li class="text-xs text-nova-muted">{{ negocio.horario or 'Lunes a Viernes: 09:30 – 20:00' }}</li>
+          {% elif negocio.horario %}
+            <li class="text-xs text-nova-muted">{{ negocio.horario }}</li>
           {% endif %}
           <li class="pt-1 flex flex-wrap gap-4 text-xs font-medium">
             {% if negocio.google_maps_url %}
@@ -1122,6 +1126,7 @@
             </div>
           </div>
 
+          {% if equipo_list and equipo_list|length > 0 %}
           <div>
             <p class="text-xs uppercase tracking-wider text-white/60 mb-3">{{ t.get('modal_pick_doc', '2. Elige especialista (opcional)') }}</p>
             <div class="flex flex-wrap gap-2" id="modal-doctors-grid">
@@ -1146,6 +1151,7 @@
               {% endfor %}
             </div>
           </div>
+          {% endif %}
 
           <div class="flex justify-end pt-4 border-t border-white/10">
             <button id="btn-to-step-2" type="button" onclick="goBookingStep(2)" class="w-full sm:w-auto px-6 py-3.5 rounded-full bg-white text-nova-ink font-medium text-xs sm:text-sm hover:bg-white/90 transition-colors cursor-pointer">

@@ -895,13 +895,15 @@ DENTAL_I18N: Dict[str, Dict[str, str]] = {
         "sec_gallery": "Instalaciones",
         "srv_h2_a": "Transformando sonrisas con",
         "srv_h2_b": "tratamientos modernos",
-        "srv_sub": "Desde estética dental e implantología hasta ortodoncia invisible, cada procedimiento se planifica a medida para tu comodidad.",
+        "srv_sub": "Cada tratamiento se planifica de forma individualizada para cuidar tu salud bucodental y tu comodidad.",
         "why_h2_a": "Soluciones expertas",
         "why_h2_b": "con un toque de innovación",
         "why_sub": "Combinamos criterio médico, tecnología digital y trato humano para que cuidar tu sonrisa sea sencillo.",
+        "why_default_tag": "(Excelencia Clínica)",
         "tst_h2_a": "Detrás de cada sonrisa hay una",
         "tst_h2_b": "historia",
         "tst_sub_prefix": "Opiniones de pacientes que han confiado su salud bucodental a",
+        "verified_patient": "Paciente verificado",
         "team_h2_a": "Nuestro equipo de especialistas está comprometido con ofrecerte una",
         "team_h2_b": "atención dental personalizada",
         "team_h2_c": "y de máxima calidad.",
@@ -969,13 +971,15 @@ DENTAL_I18N: Dict[str, Dict[str, str]] = {
         "sec_gallery": "Instal·lacions",
         "srv_h2_a": "Transformant somriures amb",
         "srv_h2_b": "tractaments moderns",
-        "srv_sub": "Des d'estètica dental i implantologia fins a ortodòncia invisible, cada procediment es planifica a mida per a la teva comoditat.",
+        "srv_sub": "Cada tractament es planifica de manera individualitzada per cuidar la teva salut bucodental i la teva comoditat.",
         "why_h2_a": "Solucions expertes",
         "why_h2_b": "amb un toc d'innovació",
         "why_sub": "Combinem criteri mèdic, tecnologia digital i tracte humà perquè cuidar el teu somriure sigui senzill.",
+        "why_default_tag": "(Excel·lència Clínica)",
         "tst_h2_a": "Darrere de cada somriure hi ha una",
         "tst_h2_b": "història",
         "tst_sub_prefix": "Opinions de pacients que han confiat la seva salut bucodental a",
+        "verified_patient": "Pacient verificat",
         "team_h2_a": "El nostre equip de professionals està compromès a oferir-te una",
         "team_h2_b": "atenció dental personalitzada",
         "team_h2_c": "i de màxima qualitat.",
@@ -1520,9 +1524,11 @@ def generar_web_comercio(
 
     # Determinar fast-path desde el inicio para evitar scrapeos lentos (Apify/subpáginas/Gemini) cuando el agente ya aporta datos
     use_fast_path = bool(enr.get("skip_gemini")) or (
-        isinstance(enr.get("servicios"), list)
-        and len(enr["servicios"]) >= 3
-        and bool(enr.get("about_texto") or enr.get("equipo") or enr.get("subtitulo"))
+        bool(enr)
+        and (
+            (isinstance(enr.get("servicios"), list) and len(enr["servicios"]) > 0)
+            or bool(enr.get("about_texto") or enr.get("equipo") or enr.get("subtitulo"))
+        )
     )
 
     web_info = {}
@@ -1693,8 +1699,10 @@ def generar_web_comercio(
                 }
                 if doc["nombre"]:
                     eq_in.append(doc)
-            if eq_in:
-                web_content["equipo"] = eq_in
+            web_content["equipo"] = eq_in
+        else:
+            # Si Muse envió contenido_enriquecido sin equipo (o equipo=[]), omitir sección en lugar de inventar
+            web_content["equipo"] = []
 
         if isinstance(enr.get("testimonios"), list) and len(enr["testimonios"]) > 0:
             tst_in = []
@@ -1705,8 +1713,14 @@ def generar_web_comercio(
                 if not t_item.get("avatar") and es_dental_ctx:
                     t_item["avatar"] = DENTAL_EDITORIAL_STOCK["avatars"][idx % len(DENTAL_EDITORIAL_STOCK["avatars"])]
                 tst_in.append(t_item)
-            if tst_in:
-                web_content["testimonios"] = tst_in
+            web_content["testimonios"] = tst_in
+        else:
+            # Si Muse envió contenido_enriquecido sin testimonios (o testimonios=[]), omitir sección en lugar de inventar
+            web_content["testimonios"] = []
+
+        if not enr.get("horario") and not (isinstance(enr.get("horarios_lista"), list) and len(enr["horarios_lista"]) > 0):
+            lead["horario"] = ""
+            web_content["horarios_lista"] = []
 
         if isinstance(enr.get("por_que_nosotros"), list) and len(enr["por_que_nosotros"]) > 0:
             why_in = []
@@ -2048,7 +2062,7 @@ def generar_web_comercio(
             "rating": lead.get("rating") or 4.9,
             "reviews_count": int(lead.get("reviews_count") or 0),
             "google_maps_url": lead.get("google_maps_url") or f"https://www.google.com/maps/search/?api=1&query={urllib.parse.quote(f'{nombre} {ciudad}')}",
-            "horario": lead.get("horario") or "Lunes a Viernes: 09:30 – 20:00",
+            "horario": lead.get("horario") or ("" if enr else "Lunes a Viernes: 09:30 – 20:00"),
             "whatsapp_url": whatsapp_url,
             "instagram_url": instagram_url,
             "lat": float(lead.get("lat") or 41.3851),

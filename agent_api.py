@@ -364,15 +364,21 @@ def create_agent_router(
             lead["tiene_web"] = bool(audit.get("activa"))
             lead["web_caida"] = bool(audit.get("caida"))
             lead["web_antigua"] = bool(audit.get("antigua"))
+            lead["web_no_verificable"] = bool(audit.get("no_verificable") or audit.get("antibot"))
             lead["web_audit_score"] = int(audit.get("score_obsolescencia") or 0)
             lead["web_audit_issues"] = audit.get("issues") or []
             lead["web_audit_motivo"] = audit.get("motivo") or ""
+            if audit.get("evidencia"):
+                lead["web_audit_evidencia"] = audit["evidencia"]
 
-            if lead["web_caida"]:
+            if lead["web_no_verificable"]:
+                lead["web_caida"] = False
+                lead["estado"] = "No Verificable"
+            elif lead["web_caida"]:
                 lead["estado"] = "Web Caída"
             elif lead["web_antigua"]:
                 lead["estado"] = "Web Antigua"
-            elif lead["tiene_web"] and lead.get("estado") in ("Sin Web", "Web Caída", "Web Antigua"):
+            elif lead["tiene_web"] and lead.get("estado") in ("Sin Web", "Web Caída", "Web Antigua", "No Verificable"):
                 lead["estado"] = "Tiene Web"
 
             upsert_lead_db(lead)
@@ -437,6 +443,16 @@ def create_agent_router(
             accion="guardar",
         )
         demo_url_publica = sync_res.get("demo_url", f"{obtener_base_demos_publica()}/{slug}/")
+
+        # Esperar breve propagación en Cloudflare Pages antes de responder a Muse
+        for _ in range(3):
+            try:
+                chk = await asyncio.to_thread(requests.head, demo_url_publica, timeout=4, allow_redirects=True)
+                if chk.status_code == 200:
+                    break
+            except Exception:
+                pass
+            await asyncio.sleep(2.0)
 
         ahora = datetime.now()
         fecha_formateada = ahora.strftime("%d/%m/%Y %H:%M")

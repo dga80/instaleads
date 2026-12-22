@@ -24,13 +24,12 @@
     #il-proposal-bar {
       top: auto;
       left: auto;
-      right: 20px;
-      bottom: 20px;
-      width: 420px;
-      max-width: calc(100vw - 40px);
+      right: 16px;
+      bottom: 16px;
+      width: min(380px, calc(100vw - 32px));
       border: 1px solid rgba(255, 255, 255, 0.14);
       border-radius: 14px;
-      padding: 10px 12px;
+      padding: 10px 14px;
     }
   }
   #il-proposal-bar .il-left {
@@ -56,19 +55,16 @@
   #il-proposal-bar .il-title {
     font-size: 12px;
     font-weight: 700;
-    line-height: 1.25;
+    line-height: 1.3;
     color: #f8fafc;
     white-space: nowrap;
     overflow: hidden;
+    text-overflow: ellipsis;
   }
   #il-proposal-bar .il-marquee {
-    display: inline-block;
-    padding-left: 100%;
-    animation: il-marquee 12s linear infinite;
-  }
-  @keyframes il-marquee {
-    0% { transform: translateX(0); }
-    100% { transform: translateX(-100%); }
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   #il-proposal-bar .il-sub {
     font-size: 11px;
