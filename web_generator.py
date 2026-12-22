@@ -395,6 +395,18 @@ def extraer_contenido_web_existente(url_web: str) -> Dict[str, Any]:
         return {}
 
 
+def _recortar_retrato_4_5(img: Image.Image, target_w: int = 640, target_h: int = 800) -> Image.Image:
+    """
+    Recorta automáticamente retratos de equipo a proporción 4:5 centrada en el tercio superior
+    (cabeza y hombros, estilo Nova Dental), evitando cortar la frente o dejar demasiado fondo.
+    """
+    w, h = img.size
+    if w <= 0 or h <= 0:
+        return img
+    # Si la imagen es muy ancha (horizontal), centrar horizontalmente y priorizar tercio superior (y=0.22)
+    return ImageOps.fit(img, (target_w, target_h), method=Image.Resampling.LANCZOS, centering=(0.5, 0.22))
+
+
 def _guardar_bytes_como_webp(
     raw_bytes: bytes,
     dest_path: Path,
@@ -403,6 +415,7 @@ def _guardar_bytes_como_webp(
     min_width: int = 0,
     min_height: int = 0,
     require_landscape: bool = False,
+    crop_portrait: bool = False,
 ) -> bool:
     """Convierte bytes de imagen a WebP redimensionado aplicando filtro opcional de calidad/resolución."""
     try:
@@ -419,7 +432,9 @@ def _guardar_bytes_como_webp(
                 img = img.convert("RGBA")
             else:
                 img = img.convert("RGB")
-            if img.width > max_width:
+            if crop_portrait:
+                img = _recortar_retrato_4_5(img, target_w=min(640, max_width), target_h=int(min(640, max_width) * 1.25))
+            elif img.width > max_width:
                 new_h = max(1, int(img.height * (max_width / img.width)))
                 img = img.resize((max_width, new_h), Image.Resampling.LANCZOS)
             img.save(dest_path, format="WEBP", quality=quality, method=4)
@@ -439,6 +454,7 @@ def descargar_y_optimizar_webp(
     min_width: int = 0,
     min_height: int = 0,
     require_landscape: bool = False,
+    crop_portrait: bool = False,
 ) -> str:
     """
     Descarga una imagen (o decodifica data:image) con Referer dinámico, verifica calidad mínima con Pillow
@@ -447,7 +463,7 @@ def descargar_y_optimizar_webp(
     if not url or not isinstance(url, str):
         return ""
 
-    rule_sig = f"{url}|{min_width}|{min_height}|{int(require_landscape)}"
+    rule_sig = f"{url}|{min_width}|{min_height}|{int(require_landscape)}|{int(crop_portrait)}"
     digest = hashlib.sha1(rule_sig.encode("utf-8")).hexdigest()[:10]
     filename = f"{prefix}_{digest}.webp"
     dest_path = images_dir / filename
@@ -493,6 +509,7 @@ def descargar_y_optimizar_webp(
         min_width=min_width,
         min_height=min_height,
         require_landscape=require_landscape,
+        crop_portrait=crop_portrait,
     ):
         return f"images/{filename}"
     return ""
@@ -528,6 +545,7 @@ def optimizar_imagenes_en_paralelo(
                     int(rule.get("min_width", 0)),
                     int(rule.get("min_height", 0)),
                     bool(rule.get("require_landscape", False)),
+                    bool(rule.get("crop_portrait", False)),
                 )
             ] = u
         for f in futures:
@@ -1757,7 +1775,7 @@ def generar_web_comercio(
     urls_a_descargar = []
     url_rules: Dict[str, Dict[str, Any]] = {}
 
-    def _queue_img(u: Optional[str], min_width: int = 0, require_landscape: bool = False, max_width: int = 1200, prefix: str = "media"):
+    def _queue_img(u: Optional[str], min_width: int = 0, require_landscape: bool = False, max_width: int = 1200, prefix: str = "media", crop_portrait: bool = False):
         if not u or not isinstance(u, str):
             return
         urls_a_descargar.append(u)
@@ -1767,6 +1785,7 @@ def generar_web_comercio(
                 "require_landscape": require_landscape,
                 "max_width": max_width,
                 "prefix": prefix,
+                "crop_portrait": crop_portrait,
             }
 
     # Portada y CTA exigen alta resolución horizontal (>=1000px) en clínicas dentales
@@ -1785,7 +1804,7 @@ def generar_web_comercio(
     for t_item in web_content.get("testimonios", []):
         _queue_img(t_item.get("avatar"), min_width=100, max_width=300, prefix="av")
     for eq_item in web_content.get("equipo", []):
-        _queue_img(eq_item.get("imagen"), min_width=120 if eq_item.get("es_real") else (320 if es_dental_ctx else 0), max_width=900, prefix="team")
+        _queue_img(eq_item.get("imagen"), min_width=120 if eq_item.get("es_real") else (320 if es_dental_ctx else 0), max_width=640, prefix="team", crop_portrait=True)
     _queue_img(ig_data.get("avatar_url"), max_width=512, prefix="avatar")
     _queue_img(ig_data.get("avatar"), max_width=512, prefix="avatar")
     for p in ig_data.get("posts", []):

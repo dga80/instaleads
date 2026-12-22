@@ -56,6 +56,7 @@
     :root {
       --sat: env(safe-area-inset-top, 0px);
       --sab: env(safe-area-inset-bottom, 0px);
+      --il-bar-h: 0px;
       --nova-gray: #C6CACF;
       --nova-ink: #1D1E20;
       --nova-charcoal: #1C1D1F;
@@ -64,7 +65,7 @@
 
     html {
       scroll-behavior: smooth;
-      scroll-padding-top: calc(5.5rem + var(--sat, 0px));
+      scroll-padding-top: calc(var(--il-bar-h, 0px) + 5rem);
     }
 
     body {
@@ -198,18 +199,12 @@
       transform: translateX(-50%) translateY(0);
     }
 
-    /* Sticky Stacking Cards (Why Us) */
+    /* Sticky Stacking Cards (Why Us) - active on both mobile & desktop */
     .why-stack-card {
       position: sticky;
-      top: calc(5.5rem + var(--sat, 0px));
+      top: calc(var(--il-bar-h, 0px) + 5.25rem);
       transform-origin: center top;
       transition: transform 0.35s ease;
-    }
-    @media (max-width: 767px) {
-      .why-stack-card {
-        position: relative;
-        top: 0;
-      }
     }
 
     /* Native Dialog Booking Modal */
@@ -311,9 +306,9 @@
 {% set equipo_list = (web.equipo if web.equipo and (web.equipo|length > 0) else default_equipo) %}
 
 <!-- ==================== 1. HEADER / NAVBAR ==================== -->
-<header id="nova-header" class="nova-header fixed top-0 left-0 right-0 z-50" style="padding-top: var(--sat, env(safe-area-inset-top, 0px));">
-  <div class="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 h-20 flex items-center justify-between gap-4">
-    <a href="#inicio" class="text-sm sm:text-base font-semibold tracking-[0.14em] uppercase truncate max-w-[55vw] sm:max-w-[260px]">
+<header id="nova-header" class="nova-header fixed left-0 right-0 z-[9970]" style="top: var(--il-bar-h, 0px);">
+  <div class="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 h-[70px] lg:h-20 flex items-center justify-between gap-4">
+    <a href="#inicio" class="text-sm sm:text-base font-semibold tracking-[0.14em] uppercase truncate max-w-[70vw] sm:max-w-[260px]">
       {{ clinic_name }}
     </a>
 
@@ -327,23 +322,26 @@
     </nav>
 
     <div class="flex items-center gap-3 shrink-0">
-      <button type="button" onclick="openBookingModal()" class="text-xs sm:text-[13px] font-medium tracking-wide text-white hover:opacity-75 transition-opacity cursor-pointer">
+      <button type="button" onclick="openBookingModal()" class="hidden lg:inline-flex text-[13px] font-medium tracking-wide text-white hover:opacity-75 transition-opacity cursor-pointer">
         {{ t.get('cta_book', '( Pedir Cita )') }}
       </button>
-      <button id="mobile-menu-btn" type="button" class="lg:hidden w-9 h-9 rounded-full border border-white/25 flex items-center justify-center text-white hover:bg-white/10 transition-colors" aria-label="Abrir menú">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 7h16M4 17h16"/></svg>
+      <button id="mobile-menu-btn" type="button" class="lg:hidden w-11 h-11 flex items-center justify-center text-white hover:opacity-75 transition-opacity" aria-label="Abrir menú">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" d="M3 7h18M3 12h18M3 17h18"/></svg>
       </button>
     </div>
   </div>
 </header>
 
-<!-- Mobile Drawer -->
-<div id="mobile-menu" class="hidden fixed inset-0 z-[60] bg-nova-charcoal/98 backdrop-blur-xl text-white flex flex-col justify-between p-8" style="padding-top: calc(5.5rem + var(--sat, 0px)); padding-bottom: calc(2rem + var(--sab, 0px));">
-  <button id="close-menu-btn" type="button" class="absolute top-6 right-6 w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-white/80 hover:text-white" style="top: calc(1.25rem + var(--sat, 0px));" aria-label="Cerrar menú">
-    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
-  </button>
+<!-- Mobile Drawer (positioned cleanly below iPhone notch & proposal bar) -->
+<div id="mobile-menu" class="hidden fixed left-0 right-0 bottom-0 z-[9980] bg-[#212224] text-white flex flex-col justify-between px-6 py-6" style="top: var(--il-bar-h, 0px); padding-bottom: calc(2rem + var(--sab, 0px));">
+  <div class="flex items-center justify-between h-[50px]">
+    <span class="text-sm font-semibold tracking-[0.14em] uppercase truncate max-w-[70vw]">{{ clinic_name }}</span>
+    <button id="close-menu-btn" type="button" class="w-11 h-11 flex items-center justify-center text-white/90 hover:text-white" aria-label="Cerrar menú">
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
 
-  <nav class="flex flex-col gap-5 text-3xl font-light tracking-tight">
+  <nav class="flex flex-col items-center justify-center gap-5 text-[2.25rem] leading-[1.15] font-editorial-italic text-center my-auto">
     <a href="#nosotros" class="mobile-nav-link hover:opacity-70 transition-opacity">{{ t.get('nav_about', 'Nosotros') }}</a>
     <a href="#servicios" class="mobile-nav-link hover:opacity-70 transition-opacity">{{ t.get('nav_services', 'Tratamientos') }}</a>
     <a href="#por-que" class="mobile-nav-link hover:opacity-70 transition-opacity">{{ t.get('sec_why', '¿Por qué nosotros?') }}</a>
@@ -352,32 +350,29 @@
     <a href="#contacto" class="mobile-nav-link hover:opacity-70 transition-opacity">{{ t.get('nav_contact', 'Contacto') }}</a>
   </nav>
 
-  <div class="space-y-4 border-t border-white/15 pt-6">
-    <button type="button" onclick="closeMobileMenu(); openBookingModal();" class="w-full py-4 rounded-full bg-white text-nova-ink font-medium text-sm tracking-wide">
-      {{ t.get('cta_book_now', '( Pedir Cita Ahora )') }}
+  <div class="pt-4 text-center">
+    <button type="button" onclick="closeMobileMenu(); openBookingModal();" class="text-sm font-medium tracking-wide text-white hover:opacity-75 transition-opacity">
+      {{ t.get('cta_book', '( Pedir Cita )') }}
     </button>
-    {% if negocio.telefono %}
-    <a href="tel:{{ negocio.telefono }}" class="block text-center text-sm text-white/75 hover:text-white">{{ negocio.telefono }}</a>
-    {% endif %}
   </div>
 </div>
 
 <main>
 
   <!-- ==================== 2. HERO (FULL-BLEED EDITORIAL PORTRAIT) ==================== -->
-  <section id="inicio" class="relative min-h-[92vh] sm:min-h-[96vh] flex flex-col justify-between overflow-hidden bg-nova-charcoal text-white">
+  <section id="inicio" class="relative min-h-[88dvh] lg:min-h-[96vh] flex flex-col justify-end lg:justify-between overflow-hidden bg-nova-charcoal text-white">
     <!-- Background Full-Bleed Portrait -->
     <div class="absolute inset-0 z-0">
-      <img src="{{ hero_img }}" alt="{{ clinic_name }} en {{ clinic_city }}" fetchpriority="high" decoding="async" class="w-full h-full object-cover object-[center_22%] sm:object-center scale-[1.01]"/>
-      <div class="absolute inset-0 bg-gradient-to-b from-black/45 via-black/20 to-black/60"></div>
-      <div class="absolute inset-0 bg-gradient-to-r from-black/55 via-black/20 to-transparent"></div>
+      <img src="{{ hero_img }}" alt="{{ clinic_name }} en {{ clinic_city }}" fetchpriority="high" decoding="async" class="w-full h-full object-cover object-[center_20%] sm:object-center scale-[1.01]"/>
+      <div class="absolute inset-0 bg-gradient-to-b from-black/35 via-black/15 to-black/70"></div>
+      <div class="absolute inset-0 bg-gradient-to-r from-black/50 via-black/15 to-transparent"></div>
     </div>
 
-    <div class="relative z-10 max-w-[1440px] w-full mx-auto px-5 sm:px-8 lg:px-12 pt-32 sm:pt-40 pb-14 sm:pb-20 flex-1 flex flex-col justify-between gap-12">
-      <!-- Top Editorial H1 -->
+    <div class="relative z-10 max-w-[1440px] w-full mx-auto px-4 sm:px-8 lg:px-12 pt-24 lg:pt-40 pb-10 sm:pb-20 lg:flex-1 flex flex-col justify-end lg:justify-between gap-6 lg:gap-12">
+      <!-- Top Editorial H1 (lower half on mobile so portrait face stays clear) -->
       <div class="max-w-4xl">
         {% if negocio.rating %}
-        <div class="inline-flex items-center gap-2 text-xs tracking-wide text-white/85 mb-6">
+        <div class="inline-flex items-center gap-2 text-xs tracking-wide text-white/85 mb-4 lg:mb-6">
           <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
           <span>{{ clinic_cat }} · {{ clinic_city }}</span>
           <span class="text-white/50">•</span>
@@ -385,7 +380,7 @@
         </div>
         {% endif %}
 
-        <h1 class="text-4xl sm:text-6xl lg:text-[4.85rem] font-medium tracking-[-0.02em] leading-[1.12] text-white">
+        <h1 class="text-[2.35rem] sm:text-6xl lg:text-[4.85rem] font-medium tracking-[-0.02em] leading-[1.12] text-white">
           {{ (web.titular_normal or 'Tu sonrisa, nuestro compromiso')|trim }}
           <span class="block sm:inline font-editorial-italic text-[1.03em] font-normal text-white/95">
             {{ (web.titular_cursiva or 'con la excelencia')|trim }}
@@ -394,7 +389,7 @@
       </div>
 
       <!-- Bottom Copy & Parenthetical CTA -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 items-end gap-8 pt-8">
+      <div class="grid grid-cols-1 lg:grid-cols-12 items-end gap-5 lg:gap-8 lg:pt-8">
         <div class="lg:col-span-5 lg:col-start-5 space-y-5">
           <p class="text-sm sm:text-base text-white/85 font-light leading-relaxed max-w-md">
             {{ web.subtitulo or ('Odontología profesional diseñada para tu confort y bienestar en ' ~ clinic_city ~ '. Solicita hoy tu primera valoración personalizada.') }}
@@ -403,7 +398,7 @@
             <button type="button" onclick="openBookingModal()" class="text-sm sm:text-base font-medium tracking-wide text-white hover:opacity-75 transition-opacity cursor-pointer">
               {{ t.get('cta_book', '( Pedir Cita )') }}
             </button>
-            <a href="#servicios" class="text-xs sm:text-sm text-white/75 hover:text-white transition-colors underline underline-offset-4 decoration-white/30">
+            <a href="#servicios" class="hidden sm:inline text-xs sm:text-sm text-white/75 hover:text-white transition-colors underline underline-offset-4 decoration-white/30">
               {{ t.get('cta_explore', 'Explorar tratamientos') }}
             </a>
           </div>
@@ -433,10 +428,10 @@
         </div>
       </div>
 
-      <!-- Bottom Asymmetric Portrait + Copy -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-end mt-14 sm:mt-20 reveal-up">
+      <!-- Bottom Asymmetric Portrait + Copy (compact left-aligned 72% on mobile matching Nova Dental) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-end mt-10 sm:mt-20 reveal-up">
         <div class="lg:col-span-5 lg:col-start-1">
-          <div class="rounded-2xl overflow-hidden aspect-[4/4.3] bg-neutral-100">
+          <div class="rounded-2xl overflow-hidden w-[72%] max-w-[260px] lg:w-full lg:max-w-none aspect-[15/16] lg:aspect-[4/4.3] bg-neutral-100">
             <img src="{{ about_img }}" alt="Sonrisa natural en {{ clinic_name }}" loading="lazy" decoding="async" class="w-full h-full object-cover object-top"/>
           </div>
         </div>
@@ -500,9 +495,9 @@
         </div>
       </div>
 
-      <!-- 4-Column Staggered Editorial Grid (Nova Dental signature spacers when 9 services) -->
+      <!-- 2-Column Mobile Grid / 4-Column Staggered Desktop Grid (Nova Dental parity) -->
       {% set svc_total = servicios_list|length %}
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
         {% for s in servicios_list[:12] %}
           {% set idx = loop.index %}
           {% set num_str = '(0' ~ idx ~ ')' if idx < 10 else '(' ~ idx ~ ')' %}
@@ -516,7 +511,7 @@
           {% endif %}
 
           <article
-            class="service-card rounded-2xl p-6 min-h-[260px] sm:min-h-[295px] flex flex-col justify-between cursor-pointer group"
+            class="service-card rounded-2xl p-3.5 sm:p-6 min-h-[190px] sm:min-h-[295px] flex flex-col justify-between cursor-pointer group"
             onclick="openBookingModal('{{ s_name|replace("'", "") }}')"
             tabindex="0"
             role="button"
@@ -526,9 +521,9 @@
             <div class="service-card__bg"></div>
 
             <!-- Top Row: Thumbnail + ( + ) / Hover CTA -->
-            <div class="service-card__content flex items-start justify-between gap-3">
-              <div class="relative h-16 w-16 shrink-0">
-                <div class="service-card__thumb w-16 h-16 rounded-xl overflow-hidden bg-neutral-100 border border-black/5">
+            <div class="service-card__content flex items-start justify-between gap-2">
+              <div class="relative h-14 w-14 sm:h-16 sm:w-16 shrink-0">
+                <div class="service-card__thumb w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden bg-neutral-100 border border-black/5">
                   {% if s.imagen %}
                   <img src="{{ s.imagen }}" alt="{{ s_name }}" loading="lazy" decoding="async" class="w-full h-full object-cover"/>
                   {% else %}
@@ -543,16 +538,16 @@
             </div>
 
             <!-- Bottom Row: Index + Mixed Title + Hover Description -->
-            <div class="service-card__content pt-8">
-              <span class="block text-xs font-medium opacity-55 mb-2">{{ num_str }}</span>
-              <h3 class="text-xl sm:text-2xl font-normal tracking-[-0.015em] leading-snug">
+            <div class="service-card__content pt-4 sm:pt-8">
+              <span class="block text-[11px] sm:text-xs font-medium opacity-55 mb-1.5 sm:mb-2">{{ num_str }}</span>
+              <h3 class="text-base sm:text-2xl font-normal tracking-[-0.015em] leading-snug">
                 {% if s_ital %}
                   {{ s_norm|trim }} <span class="font-editorial-italic text-[1.05em]">{{ s_ital|trim }}</span>
                 {% else %}
                   {{ s_name|trim }}
                 {% endif %}
               </h3>
-              <p class="service-card__desc text-xs sm:text-[13px] leading-relaxed font-light">
+              <p class="service-card__desc hidden sm:block text-xs sm:text-[13px] leading-relaxed font-light">
                 {{ s.descripcion or 'Evaluación personalizada con diagnóstico digital 3D y plan de tratamiento transparente.' }}
               </p>
             </div>
@@ -583,38 +578,46 @@
         </div>
       </div>
 
-      <!-- Stacking Cards -->
+      <!-- Stacking Cards (sticky on both mobile & desktop) -->
       <div class="space-y-6 sm:space-y-8">
         {% for item in why_list[:4] %}
         {% set card_idx = loop.index %}
-        <div class="why-stack-card rounded-3xl bg-white p-7 sm:p-10 lg:p-14 overflow-hidden border border-black/[0.04]" style="top: calc({{ 5 + card_idx * 1.1 }}rem + var(--sat, 0px));">
-          <!-- Subtle Editorial Watermark Title -->
-          <div class="hidden sm:block text-[4.5rem] lg:text-[6.2rem] font-normal tracking-[-0.04em] leading-none text-nova-ink/[0.045] select-none truncate mb-4 -mt-2" aria-hidden="true">
+        <div class="why-stack-card rounded-3xl bg-white p-4 pt-8 sm:p-10 lg:p-14 overflow-hidden border border-black/[0.04]" style="top: calc(var(--il-bar-h, 0px) + {{ 4.5 + card_idx * 0.55 }}rem);">
+          <!-- Subtle Editorial Watermark Title (visible on mobile & desktop) -->
+          <div class="text-5xl sm:text-[4.5rem] lg:text-[6.2rem] font-normal tracking-[-0.04em] leading-none text-nova-ink/[0.045] select-none truncate mb-3 sm:mb-4 -mt-3 sm:-mt-2" aria-hidden="true">
             {{ item.titulo }}
           </div>
 
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-end">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-12 items-end">
             <!-- Left Info + Index -->
-            <div class="lg:col-span-6 flex flex-col justify-between min-h-[200px] lg:min-h-[300px] gap-8">
-              <div class="space-y-4">
-                <h3 class="text-2xl sm:text-3xl lg:text-4xl font-normal tracking-[-0.025em] text-nova-ink">
+            <div class="lg:col-span-6 flex flex-col justify-between lg:min-h-[300px] gap-4 lg:gap-8">
+              <div class="space-y-2.5 sm:space-y-4">
+                <h3 class="text-xl sm:text-3xl lg:text-4xl font-normal tracking-[-0.02em] text-nova-ink">
                   {{ item.titulo }}
                 </h3>
                 <p class="text-sm sm:text-base text-nova-muted leading-relaxed max-w-lg">
                   {{ item.descripcion }}
                 </p>
               </div>
-              <div class="text-3xl sm:text-5xl font-light tracking-tight text-nova-ink/20">
-                {{ item.numero or ('(0' ~ card_idx ~ ')') }}
+              <div class="flex items-center justify-between pt-2 lg:block">
+                <div class="text-2xl sm:text-5xl font-light tracking-tight text-nova-ink/20">
+                  {{ item.numero or ('(0' ~ card_idx ~ ')') }}
+                </div>
+                <span class="lg:hidden text-xs font-medium text-nova-muted tracking-wide">
+                  {{ item.etiqueta or '(Excelencia Clínica)' }}
+                </span>
               </div>
             </div>
 
             <!-- Right Clinical Photo + Parenthetical Badge -->
-            <div class="lg:col-span-6 space-y-4">
-              <div class="rounded-2xl overflow-hidden aspect-[16/10] bg-neutral-100">
+            <div class="lg:col-span-6 space-y-4 relative">
+              <div class="rounded-2xl overflow-hidden aspect-[2/1] lg:aspect-[16/10] bg-neutral-100 relative">
                 <img src="{{ item.imagen or 'https://images.unsplash.com/photo-1629909613654-28e377c37b09?w=1000&auto=format&fit=crop&q=85' }}" alt="{{ item.titulo }}" loading="lazy" decoding="async" class="w-full h-full object-cover"/>
+                <div class="lg:hidden absolute top-3 right-3 w-7 h-7 rounded-full bg-white flex items-center justify-center shadow-sm" aria-hidden="true">
+                  <span class="w-1.5 h-1.5 rounded-full bg-nova-ink"></span>
+                </div>
               </div>
-              <div class="flex items-center justify-between pt-1">
+              <div class="hidden lg:flex items-center justify-between pt-1">
                 <div class="w-8 h-8 rounded-full border border-nova-ink/20 flex items-center justify-center" aria-hidden="true">
                   <span class="w-1.5 h-1.5 rounded-full bg-nova-ink"></span>
                 </div>
@@ -651,8 +654,50 @@
         </div>
       </div>
 
-      <!-- Desktop 4-Column Bento Grid / Mobile Horizontal Snap -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+      <!-- Mobile Single-Card Slider (< lg) matching Nova Dental -->
+      <div class="lg:hidden">
+        {% for t in testimonios_list[:5] %}
+        <article class="tst-mobile-slide rounded-2xl bg-white p-6 flex flex-col justify-between min-h-[260px] {{ '' if loop.first else 'hidden' }}">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="text-xs tracking-[0.15em] text-nova-ink" aria-label="Valoración {{ t.puntuacion or 5 }} de 5">★★★★★</div>
+              <span class="text-[11px] font-medium text-nova-muted">{{ t.puntuacion or '5.0' }}</span>
+            </div>
+            <p class="text-sm text-nova-ink/85 leading-relaxed">
+              «{{ t.texto }}»
+            </p>
+          </div>
+          <div class="flex items-center gap-3 pt-5 mt-4 border-t border-black/5">
+            {% if t.avatar %}
+            <img src="{{ t.avatar }}" alt="{{ t.nombre }}" loading="lazy" decoding="async" class="w-10 h-10 rounded-xl object-cover shrink-0"/>
+            {% else %}
+            <div class="w-10 h-10 rounded-xl bg-nova-gray/50 flex items-center justify-center text-xs font-semibold text-nova-ink shrink-0">{{ (t.nombre or 'P')[:2]|upper }}</div>
+            {% endif %}
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-nova-ink truncate">{{ t.nombre }}</div>
+              <div class="text-xs text-nova-muted truncate">{{ t.tratamiento or 'Paciente verificado' }}</div>
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+
+        {% if testimonios_list|length > 1 %}
+        <div class="flex items-center justify-between pt-5">
+          <span id="tst-counter" class="text-sm font-medium tracking-wider text-nova-ink">01/{{ '%02d'|format((testimonios_list[:5])|length) }}</span>
+          <div class="flex items-center gap-2.5">
+            <button type="button" onclick="changeTestimonialSlide(-1)" class="w-12 h-12 rounded-full border border-nova-ink/20 hover:bg-nova-ink hover:text-white transition-colors flex items-center justify-center cursor-pointer" aria-label="Anterior testimonio">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <button type="button" onclick="changeTestimonialSlide(1)" class="w-12 h-12 rounded-full border border-nova-ink/20 hover:bg-nova-ink hover:text-white transition-colors flex items-center justify-center cursor-pointer" aria-label="Siguiente testimonio">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Desktop 4-Column Bento Grid (>= lg) -->
+      <div class="hidden lg:grid grid-cols-4 gap-5">
         <!-- Bento Photo 1 (2-col wide on desktop) -->
         <div class="sm:col-span-2 rounded-2xl overflow-hidden min-h-[260px] sm:min-h-[300px] bg-neutral-200">
           <img src="{{ test_photos[0] }}" alt="Atención dental personalizada en {{ clinic_name }}" loading="lazy" decoding="async" class="w-full h-full object-cover"/>
@@ -787,10 +832,30 @@
         {% set d_esps = doc.especialidades if doc.especialidades else [] %}
         {% set d_parts = d_name.split(' ') %}
         {% set d_initials = (d_parts[0][:1] ~ (d_parts[1][:1] if d_parts|length > 1 else d_parts[0][1:2]))|upper %}
-        <div class="team-slide grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch {{ '' if d_idx == 0 else 'hidden' }}" data-slide="{{ d_idx }}">
-          <!-- Left: Name (with optional title + space), Role & Real Specializations -->
-          <div class="lg:col-span-4 flex flex-col justify-between gap-8 order-2 lg:order-1">
-            <div>
+        <div class="team-slide grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-12 items-stretch {{ '' if d_idx == 0 else 'hidden' }}" data-slide="{{ d_idx }}">
+          <!-- Mobile Compact Horizontal Header (104x126 portrait left + Dr. / Name / Role right) -->
+          <div class="lg:hidden flex items-center gap-4">
+            <div class="w-[104px] h-[126px] rounded-2xl overflow-hidden bg-neutral-100 shrink-0">
+              {% if doc.imagen %}
+              <img src="{{ doc.imagen }}" alt="{{ d_full }}" loading="lazy" decoding="async" class="w-full h-full object-cover object-top"/>
+              {% else %}
+              <div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-neutral-100 to-neutral-200 text-nova-ink/75 font-editorial-italic text-3xl select-none">{{ d_initials }}</div>
+              {% endif %}
+            </div>
+            <div class="min-w-0">
+              {% if d_title %}
+              <span class="block font-editorial-italic text-2xl leading-tight text-nova-ink">{{ d_title }}</span>
+              {% endif %}
+              <h3 class="text-2xl font-normal tracking-[-0.015em] leading-[1.15] text-nova-ink">{{ d_name }}</h3>
+              {% if doc.cargo %}
+              <p class="text-xs text-nova-muted mt-1.5 leading-snug">{{ doc.cargo }}</p>
+              {% endif %}
+            </div>
+          </div>
+
+          <!-- Desktop Left: Name, Role & Specializations -->
+          <div class="lg:col-span-4 flex flex-col justify-between gap-6 lg:gap-8 order-3 lg:order-1">
+            <div class="hidden lg:block">
               <h3 class="text-3xl sm:text-4xl font-normal tracking-[-0.015em] leading-[1.2] text-nova-ink">
                 {% if d_title %}<span class="font-editorial-italic text-[1.05em]">{{ d_title }}</span> {% endif %}{{ d_name }}
               </h3>
@@ -800,11 +865,11 @@
             </div>
 
             {% if d_esps and d_esps|length > 0 %}
-            <div class="space-y-3">
+            <div class="space-y-2.5 lg:space-y-3">
               <span class="text-xs font-medium text-nova-muted tracking-wide block">{{ t.get('team_spec_label', '(Especialización)') }}</span>
               <div class="flex flex-wrap gap-2">
                 {% for esp in d_esps %}
-                <span class="px-3.5 py-1.5 rounded-full bg-neutral-100 text-xs font-medium text-nova-ink">
+                <span class="px-3 py-1.5 rounded-full bg-neutral-100 text-xs font-medium text-nova-ink">
                   {{ esp }}
                 </span>
                 {% endfor %}
@@ -813,8 +878,8 @@
             {% endif %}
           </div>
 
-          <!-- Center: Real Studio Portrait OR Architectural Initials Monogram (never stock face for real staff) -->
-          <div class="lg:col-span-4 order-1 lg:order-2">
+          <!-- Desktop Center: Large 4:4.4 Portrait -->
+          <div class="hidden lg:block lg:col-span-4 lg:order-2">
             <div class="rounded-2xl overflow-hidden aspect-[4/4.4] bg-neutral-100">
               {% if doc.imagen %}
               <img src="{{ doc.imagen }}" alt="{{ d_full }}" loading="lazy" decoding="async" class="w-full h-full object-cover object-top"/>
@@ -827,9 +892,9 @@
             </div>
           </div>
 
-          <!-- Right: Real Bio (omitted if empty), Counter & Circular Controls -->
-          <div class="lg:col-span-4 flex flex-col justify-between gap-8 order-3">
-            <div class="space-y-5">
+          <!-- Right (Desktop) / Middle+Bottom (Mobile): Real Bio, Counter & Controls -->
+          <div class="lg:col-span-4 flex flex-col justify-between gap-6 lg:gap-8 order-2 lg:order-3">
+            <div class="space-y-3 lg:space-y-5">
               {% if d_bio %}
               <p class="text-sm sm:text-base text-nova-muted leading-relaxed">
                 {{ d_bio }}
@@ -845,10 +910,10 @@
                 {{ '%02d'|format(loop.index) }}/{{ '%02d'|format(d_total) }}
               </span>
               <div class="flex items-center gap-2.5">
-                <button type="button" onclick="changeTeamSlide(-1)" class="w-11 h-11 rounded-full border border-nova-ink/20 hover:bg-nova-ink hover:text-white transition-colors flex items-center justify-center cursor-pointer" aria-label="{{ t.get('team_prev', 'Especialista anterior') }}">
+                <button type="button" onclick="changeTeamSlide(-1)" class="w-12 h-12 lg:w-11 lg:h-11 rounded-full border border-nova-ink/20 hover:bg-nova-ink hover:text-white transition-colors flex items-center justify-center cursor-pointer" aria-label="{{ t.get('team_prev', 'Especialista anterior') }}">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
                 </button>
-                <button type="button" onclick="changeTeamSlide(1)" class="w-11 h-11 rounded-full border border-nova-ink/20 hover:bg-nova-ink hover:text-white transition-colors flex items-center justify-center cursor-pointer" aria-label="{{ t.get('team_next', 'Siguiente especialista') }}">
+                <button type="button" onclick="changeTeamSlide(1)" class="w-12 h-12 lg:w-11 lg:h-11 rounded-full border border-nova-ink/20 hover:bg-nova-ink hover:text-white transition-colors flex items-center justify-center cursor-pointer" aria-label="{{ t.get('team_next', 'Siguiente especialista') }}">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
                 </button>
               </div>
@@ -892,24 +957,26 @@
   {% endif %}
 
   <!-- ==================== 8. BOTTOM FULL-BLEED CTA BANNER ==================== -->
-  <section class="relative min-h-[72vh] sm:min-h-[82vh] flex items-end overflow-hidden bg-nova-charcoal text-white">
+  <section class="relative min-h-[78dvh] sm:min-h-[82vh] flex flex-col justify-between overflow-hidden bg-nova-charcoal text-white">
     <div class="absolute inset-0 z-0">
       <img src="{{ cta_img }}" alt="Sonrisa saludable en {{ clinic_name }}" loading="lazy" decoding="async" class="w-full h-full object-cover object-center"/>
-      <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-black/20"></div>
+      <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-black/45"></div>
     </div>
 
-    <div class="relative z-10 max-w-[1440px] w-full mx-auto px-5 sm:px-8 lg:px-12 py-16 sm:py-24">
-      <div class="max-w-3xl space-y-6 reveal-up">
-        <h2 class="text-4xl sm:text-6xl lg:text-[4.4rem] font-medium tracking-[-0.02em] leading-[1.14]">
+    <div class="relative z-10 max-w-[1440px] w-full mx-auto px-4 sm:px-8 lg:px-12 py-14 sm:py-24 flex-1 flex flex-col justify-between lg:justify-end gap-8">
+      <div class="max-w-3xl reveal-up">
+        <h2 class="text-[2.4rem] sm:text-6xl lg:text-[4.4rem] font-medium tracking-[-0.02em] leading-[1.12]">
           {{ web.cta_titular or 'Vive la odontología,' }}
           {% if not web.cta_titular %}
           <span class="font-editorial-italic text-[1.03em]">redefinida.</span>
           {% endif %}
         </h2>
-        <p class="text-sm sm:text-base text-white/85 font-light max-w-md leading-relaxed">
+      </div>
+      <div class="space-y-5 max-w-md reveal-up">
+        <p class="text-sm sm:text-base text-white/85 font-light leading-relaxed">
           {{ web.cta_subtitulo or ('Da el primer paso hacia una sonrisa más sana y segura en ' ~ clinic_city ~ '. Reserva hoy tu primera consulta.') }}
         </p>
-        <div class="pt-2">
+        <div>
           <button type="button" onclick="openBookingModal()" class="text-sm sm:text-base font-medium tracking-wide text-white hover:opacity-75 transition-opacity cursor-pointer">
             {{ t.get('cta_book', '( Pedir Cita )') }}
           </button>
@@ -921,7 +988,7 @@
 </main>
 
 <!-- ==================== 9. FOOTER (WHITE EDITORIAL) ==================== -->
-<footer id="contacto" class="bg-white pt-16 sm:pt-24 pb-24 md:pb-12 border-t border-black/5">
+<footer id="contacto" class="bg-white pt-14 sm:pt-24 pb-12 border-t border-black/5">
   <div class="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 pb-16 border-b border-black/10">
       <!-- Oversized Brand Wordmark + Optional Real Logo -->
@@ -1005,23 +1072,11 @@
   </div>
 </footer>
 
-<!-- Mobile Floating Bar -->
-<div class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-nova-charcoal/95 backdrop-blur-lg border-t border-white/10 px-4 py-3 flex items-center gap-3" style="padding-bottom: max(0.75rem, var(--sab, env(safe-area-inset-bottom, 0px)));">
-  <button type="button" onclick="openBookingModal()" class="flex-1 py-3 rounded-full bg-white text-nova-ink font-semibold text-xs tracking-wide">
-    {{ t.get('cta_book', '( Pedir Cita )') }}
-  </button>
-  {% if negocio.telefono %}
-  <a href="tel:{{ negocio.telefono }}" class="px-5 py-3 rounded-full border border-white/25 text-white font-medium text-xs">
-    {{ t.get('cta_call', 'Llamar') }}
-  </a>
-  {% endif %}
-</div>
-
 <!-- ==================== 10. MULTI-STEP BOOKING MODAL (NATIVE DIALOG) ==================== -->
 <dialog id="booking-modal" class="nova-modal" aria-labelledby="booking-modal-title">
   <div class="bg-nova-slate text-white rounded-3xl overflow-hidden shadow-2xl border border-white/10 max-h-[90dvh] flex flex-col">
     <!-- Modal Header -->
-    <div class="px-6 sm:px-10 py-6 border-b border-white/10 flex items-center justify-between gap-4 shrink-0">
+    <div class="px-5 sm:px-10 py-5 sm:py-6 border-b border-white/10 flex items-center justify-between gap-4 shrink-0">
       <h2 id="booking-modal-title" class="text-2xl sm:text-3xl font-normal tracking-tight">
         {{ t.get('modal_title_a', 'Pedir') }} <span class="font-editorial-italic text-[1.15em]">{{ t.get('modal_title_b', 'Cita') }}</span>
       </h2>
@@ -1030,10 +1085,10 @@
       </button>
     </div>
 
-    <!-- Modal Body: Sidebar + Steps -->
+    <!-- Modal Body: Sidebar (desktop only) + Steps -->
     <div class="grid grid-cols-1 lg:grid-cols-12 overflow-y-auto flex-1">
-      <!-- Progress Sidebar -->
-      <aside class="lg:col-span-3 px-6 sm:px-8 py-6 border-b lg:border-b-0 lg:border-r border-white/10 flex lg:flex-col gap-4 lg:gap-6 text-xs">
+      <!-- Progress Sidebar (hidden on mobile matching Nova Dental) -->
+      <aside class="hidden lg:flex lg:col-span-3 px-8 py-6 border-r border-white/10 flex-col gap-6 text-xs">
         <div id="step-ind-1" class="flex items-center gap-2.5 text-white font-medium">
           <span class="w-6 h-6 rounded-full border border-white flex items-center justify-center text-[11px]">01</span>
           <span>{{ t.get('modal_s1', 'Tratamiento') }}</span>
@@ -1049,19 +1104,19 @@
       </aside>
 
       <!-- Step Content -->
-      <div class="lg:col-span-9 p-6 sm:p-10">
+      <div class="lg:col-span-9 p-5 sm:p-10">
         <!-- STEP 1: Service & Doctor -->
-        <div id="booking-step-1" class="space-y-7">
+        <div id="booking-step-1" class="space-y-6">
           <div>
             <p class="text-xs uppercase tracking-wider text-white/60 mb-3">{{ t.get('modal_pick_svc', '1. Selecciona el tratamiento') }}</p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5" id="modal-services-grid">
+            <div class="flex flex-wrap gap-2" id="modal-services-grid">
               {% for s in servicios_list[:12] %}
               {% set s_lbl = s.nombre or 'Consulta General' %}
-              <button type="button" class="svc-chip text-left px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-xs sm:text-[13px] transition-all flex items-center gap-2.5 cursor-pointer" data-service="{{ s_lbl }}" onclick="selectBookingService(this)">
+              <button type="button" class="svc-chip text-left px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-xs sm:text-[13px] transition-all inline-flex items-center gap-2 cursor-pointer" data-service="{{ s_lbl }}" onclick="selectBookingService(this)">
                 {% if s.imagen %}
-                <img src="{{ s.imagen }}" alt="" class="w-7 h-7 rounded-lg object-cover shrink-0"/>
+                <img src="{{ s.imagen }}" alt="" class="w-6 h-6 rounded-full object-cover shrink-0"/>
                 {% endif %}
-                <span class="truncate">{{ s_lbl }}</span>
+                <span>{{ s_lbl }}</span>
               </button>
               {% endfor %}
             </div>
@@ -1069,10 +1124,10 @@
 
           <div>
             <p class="text-xs uppercase tracking-wider text-white/60 mb-3">{{ t.get('modal_pick_doc', '2. Elige especialista (opcional)') }}</p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5" id="modal-doctors-grid">
-              <button type="button" class="doc-chip text-left px-3.5 py-2.5 rounded-xl bg-white text-nova-ink border border-white text-xs sm:text-[13px] font-medium transition-all flex items-center gap-2.5 cursor-pointer" data-doctor="{{ t.get('modal_no_pref_val', 'Primer especialista disponible') }}" onclick="selectBookingDoctor(this)">
-                <span class="w-7 h-7 rounded-full bg-nova-ink/10 flex items-center justify-center text-[10px] font-bold shrink-0">✓</span>
-                <span class="truncate">{{ t.get('modal_no_pref', 'Sin preferencia') }}</span>
+            <div class="flex flex-wrap gap-2" id="modal-doctors-grid">
+              <button type="button" class="doc-chip text-left px-3 py-2 rounded-full bg-white text-nova-ink border border-white text-xs sm:text-[13px] font-medium transition-all inline-flex items-center gap-2 cursor-pointer" data-doctor="{{ t.get('modal_no_pref_val', 'Primer especialista disponible') }}" onclick="selectBookingDoctor(this)">
+                <span class="w-6 h-6 rounded-full bg-nova-ink/10 flex items-center justify-center text-[10px] font-bold shrink-0">✓</span>
+                <span>{{ t.get('modal_no_pref', 'Sin preferencia') }}</span>
               </button>
               {% for doc in equipo_list[:12] %}
               {% set d_title = (doc.titulo or doc.prefijo or '')|trim %}
@@ -1080,20 +1135,20 @@
               {% set d_full = (d_title ~ ' ' ~ d_name) if d_title else d_name %}
               {% set d_parts = d_name.split(' ') %}
               {% set d_init = (d_parts[0][:1] ~ (d_parts[1][:1] if d_parts|length > 1 else d_parts[0][1:2]))|upper %}
-              <button type="button" class="doc-chip text-left px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-xs sm:text-[13px] transition-all flex items-center gap-2.5 cursor-pointer" data-doctor="{{ d_full }}" onclick="selectBookingDoctor(this)">
+              <button type="button" class="doc-chip text-left px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-xs sm:text-[13px] transition-all inline-flex items-center gap-2 cursor-pointer" data-doctor="{{ d_full }}" onclick="selectBookingDoctor(this)">
                 {% if doc.imagen %}
-                <img src="{{ doc.imagen }}" alt="{{ d_full }}" class="w-7 h-7 rounded-full object-cover object-top shrink-0"/>
+                <img src="{{ doc.imagen }}" alt="{{ d_full }}" class="w-6 h-6 rounded-full object-cover object-top shrink-0"/>
                 {% else %}
-                <span class="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center text-[10px] font-semibold shrink-0">{{ d_init }}</span>
+                <span class="w-6 h-6 rounded-full bg-white/15 flex items-center justify-center text-[10px] font-semibold shrink-0">{{ d_init }}</span>
                 {% endif %}
-                <span class="truncate">{{ d_full }}</span>
+                <span>{{ d_full }}</span>
               </button>
               {% endfor %}
             </div>
           </div>
 
           <div class="flex justify-end pt-4 border-t border-white/10">
-            <button id="btn-to-step-2" type="button" onclick="goBookingStep(2)" class="px-6 py-3 rounded-full bg-white text-nova-ink font-medium text-xs sm:text-sm hover:bg-white/90 transition-colors cursor-pointer">
+            <button id="btn-to-step-2" type="button" onclick="goBookingStep(2)" class="w-full sm:w-auto px-6 py-3.5 rounded-full bg-white text-nova-ink font-medium text-xs sm:text-sm hover:bg-white/90 transition-colors cursor-pointer">
               {{ t.get('modal_next', '( Siguiente )') }}
             </button>
           </div>
@@ -1123,11 +1178,11 @@
 
           <p id="bk-error" class="hidden text-xs text-amber-300">{{ t.get('modal_err', 'Por favor, indica tu nombre y teléfono para continuar.') }}</p>
 
-          <div class="flex items-center justify-between pt-4 border-t border-white/10">
-            <button type="button" onclick="goBookingStep(1)" class="text-xs sm:text-sm text-white/75 hover:text-white cursor-pointer">
+          <div class="grid grid-cols-2 sm:flex sm:items-center sm:justify-between gap-3 pt-4 border-t border-white/10">
+            <button type="button" onclick="goBookingStep(1)" class="py-3 px-4 rounded-full border border-white/20 sm:border-0 text-xs sm:text-sm text-white/80 hover:text-white cursor-pointer text-center">
               {{ t.get('modal_back', '( Atrás )') }}
             </button>
-            <button type="button" onclick="confirmBookingSummary()" class="px-6 py-3 rounded-full bg-white text-nova-ink font-medium text-xs sm:text-sm hover:bg-white/90 transition-colors cursor-pointer">
+            <button type="button" onclick="confirmBookingSummary()" class="py-3 px-6 rounded-full bg-white text-nova-ink font-medium text-xs sm:text-sm hover:bg-white/90 transition-colors cursor-pointer text-center">
               {{ t.get('modal_next', '( Siguiente )') }}
             </button>
           </div>
@@ -1198,6 +1253,22 @@
     closeMenuBtn.addEventListener('click', closeMobileMenu);
   }
   document.querySelectorAll('.mobile-nav-link').forEach(a => a.addEventListener('click', closeMobileMenu));
+
+  // Mobile Testimonials Slider
+  let currentTstSlide = 0;
+  const tstSlides = Array.from(document.querySelectorAll('.tst-mobile-slide'));
+  const tstCounter = document.getElementById('tst-counter');
+  function changeTestimonialSlide(delta) {
+    if (!tstSlides.length) return;
+    tstSlides[currentTstSlide].classList.add('hidden');
+    currentTstSlide = (currentTstSlide + delta + tstSlides.length) % tstSlides.length;
+    tstSlides[currentTstSlide].classList.remove('hidden');
+    if (tstCounter) {
+      const a = String(currentTstSlide + 1).padStart(2, '0');
+      const b = String(tstSlides.length).padStart(2, '0');
+      tstCounter.textContent = a + '/' + b;
+    }
+  }
 
   // Team Carousel + Editorial Avatar Strip Sync
   let currentTeamSlide = 0;
