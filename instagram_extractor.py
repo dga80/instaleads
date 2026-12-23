@@ -453,13 +453,24 @@ def generar_datos_instagram_mock(nombre_negocio: str, categoria: str, ciudad: st
             {"img": "https://images.unsplash.com/photo-1560707303-4e980ce876ad?w=800&auto=format&fit=crop&q=80", "caption": "Asesoramiento personalizado en diseño antes de cada sesión en {ciudad}."}
         ]
         bio = f"Estudio de tatuajes y piercing en {ciudad}. Diseños de autor, realismo, fine line y máxima higiene. ¡Reserva tu sesión! 🖤"
+    elif any(k in clean_cat for k in ["reforma", "interiorism", "cocina", "arquitect", "obra", "construc", "carpinter", "piscina", "pergola", "pérgola", "cerramient", "mueble", "baño", "bano"]):
+        avatar = "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=300&auto=format&fit=crop&q=80"
+        tematicas = [
+            {"img": "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=1000&auto=format&fit=crop&q=80", "caption": "Reformas integrales y diseño de espacios a medida en {ciudad}."},
+            {"img": "https://images.unsplash.com/photo-1556912172-45b7abe8b7e1?w=800&auto=format&fit=crop&q=80", "caption": "Cocinas de diseño funcional con materiales de alta durabilidad."},
+            {"img": "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=800&auto=format&fit=crop&q=80", "caption": "Interiorismo contemporáneo, luz natural y acabados impecables."},
+            {"img": "https://images.unsplash.com/photo-1600566753376-12c8ab7fb75b?w=800&auto=format&fit=crop&q=80", "caption": "Baños modernos y distribución pensada al milímetro."},
+            {"img": "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=800&auto=format&fit=crop&q=80", "caption": "Dirección de obra llave en mano con presupuesto cerrado."},
+            {"img": "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=800&auto=format&fit=crop&q=80", "caption": "Espacios que transforman viviendas en hogares en {ciudad}."}
+        ]
+        bio = f"Especialistas en reformas integrales, cocinas e interiorismo en {ciudad}. Presupuesto cerrado y llave en mano."
     else:
         # Comercio y servicios profesionales de proximidad
         avatar = "https://images.unsplash.com/photo-1497366216548-37526070297c?w=300&auto=format&fit=crop&q=80"
         tematicas = [
             {"img": "https://images.unsplash.com/photo-1497366216548-37526070297c?w=1000&auto=format&fit=crop&q=80", "caption": "Excelencia, cercanía y asesoramiento profesional en cada uno de nuestros servicios."},
             {"img": "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=800&auto=format&fit=crop&q=80", "caption": "Soluciones a medida con los más altos estándares de calidad y garantía."},
-            {"img": "https://images.unsplash.com/photo-1556742049-0a67c5574f73?w=800&auto=format&fit=crop&q=80", "caption": "Compromiso absoluto con nuestros clientes y con el tejido local de {ciudad}."},
+            {"img": "https://images.unsplash.com/photo-1497366754035-f200968a6e72?w=800&auto=format&fit=crop&q=80", "caption": "Compromiso absoluto con nuestros clientes y con el tejido local de {ciudad}."},
             {"img": "https://images.unsplash.com/photo-1497215728101-856f4ea42174?w=800&auto=format&fit=crop&q=80", "caption": "Atención personalizada y respuesta ágil a todas tus consultas."},
             {"img": "https://images.unsplash.com/photo-1521791136064-7986c2920216?w=800&auto=format&fit=crop&q=80", "caption": "Confianza, transparencia y resultados comprobados."},
             {"img": "https://images.unsplash.com/photo-1497366811353-6870744d04b2?w=800&auto=format&fit=crop&q=80", "caption": "Tu elección de confianza en {ciudad}. Contáctanos hoy mismo."}

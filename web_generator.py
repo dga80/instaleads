@@ -1659,6 +1659,8 @@ def generar_web_comercio(
                     continue
                 if not item.get("imagen") and es_dental_ctx:
                     item["imagen"] = DENTAL_EDITORIAL_STOCK["treatments"][idx % len(DENTAL_EDITORIAL_STOCK["treatments"])]
+                elif not item.get("imagen") and web_content.get("galeria") and idx < len(web_content["galeria"]):
+                    item["imagen"] = web_content["galeria"][idx].get("url", "")
                 elif not item.get("imagen") and idx < len(ig_data.get("posts", [])):
                     item["imagen"] = ig_data["posts"][idx].get("image_url", "")
                 srv_in.append(item)
