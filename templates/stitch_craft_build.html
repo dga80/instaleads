@@ -1,634 +1,1134 @@
 <!DOCTYPE html>
-<html lang="es" class="scroll-smooth">
+{% set t = i18n if i18n is defined and i18n else {} %}
+{% set wi = web_info if web_info is defined and web_info else {} %}
+{% set biz_name = (negocio.nombre if negocio and negocio.nombre else 'Estudio de Reformas & Diseño') %}
+{% set biz_city = (negocio.ciudad if negocio and negocio.ciudad else 'España') %}
+{% set biz_cat = (negocio.categoria_clean if negocio and negocio.categoria_clean else (negocio.categoria if negocio and negocio.categoria else 'Reformas & Interiorismo')) %}
+{% set cat_low = (biz_cat ~ ' ' ~ biz_name)|lower %}
+
+{# ==================== RECOPILACIÓN INTELIGENTE DE MEDIOS ==================== #}
+{% set raw_posts = (ig.posts if ig and ig.posts else []) %}
+{% set gallery_photos = [] %}
+{% for p in raw_posts %}
+  {% set img_u = (p.image_url if p is mapping and p.image_url else (p.imagen if p is mapping and p.imagen else '')) %}
+  {% if img_u and img_u not in gallery_photos %}
+    {% set _ = gallery_photos.append(img_u) %}
+  {% endif %}
+{% endfor %}
+
+{% set fallback_photos = [
+  'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=1600&q=85',
+  'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=1600&q=85',
+  'https://images.unsplash.com/photo-1600566753376-12c8ab7fb75b?w=1600&q=85',
+  'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=1600&q=85',
+  'https://images.unsplash.com/photo-1556912172-45b7abe8b7e1?w=1600&q=85',
+  'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=1600&q=85'
+] %}
+
+{# Cascada de Vídeo / Movimiento para el Hero:
+   Nivel 1: Vídeo real del cliente (web.hero_video_url o ig.hero_video_url)
+   Nivel 2: Fotos reales del cliente en movimiento cinematográfico Ken Burns (>= 2 fotos)
+   Nivel 3: Vídeo de archivo (stock) acorde al subnicho + fallback Ken Burns si falla #}
+{% set client_video = (web.hero_video_url if web and web.hero_video_url else (ig.hero_video_url if ig and ig.hero_video_url else '')) %}
+{% if 'cocina' in cat_low %}
+  {% set stock_video = 'https://videos.pexels.com/video-files/7578552/7578552-hd_1920_1080_30fps.mp4' %}
+{% elif 'piscin' in cat_low or 'paisaj' in cat_low or 'jardin' in cat_low or 'pergola' in cat_low or 'pérgola' in cat_low %}
+  {% set stock_video = 'https://videos.pexels.com/video-files/3773486/3773486-hd_1920_1080_30fps.mp4' %}
+{% elif 'carpinter' in cat_low or 'madera' in cat_low or 'mueble' in cat_low %}
+  {% set stock_video = 'https://videos.pexels.com/video-files/5974347/5974347-hd_1920_1080_25fps.mp4' %}
+{% else %}
+  {% set stock_video = 'https://videos.pexels.com/video-files/7578544/7578544-hd_1920_1080_30fps.mp4' %}
+{% endif %}
+
+{% set hero_mode = 'client_video' if client_video else ('ken_burns' if gallery_photos|length >= 2 else 'stock_video') %}
+{% set hero_slides = (gallery_photos[:4] if gallery_photos|length >= 2 else ([gallery_photos[0], fallback_photos[0], fallback_photos[1]] if gallery_photos|length == 1 else fallback_photos[:3])) %}
+{% set hero_poster = hero_slides[0] %}
+
+{# Servicios dinámicos con fallback limpio #}
+{% set raw_services = (web.servicios if web and web.servicios else []) %}
+{% set default_services = [
+  {'nombre': 'Reformas Integrales', 'descripcion': 'Transformación completa de viviendas y espacios con dirección de obra llave en mano.', 'precio_o_duracion': 'Proyecto a medida'},
+  {'nombre': 'Cocinas de Diseño', 'descripcion': 'Espacios funcionales y atemporales fabricados con materiales de alta durabilidad.', 'precio_o_duracion': 'Diseño 3D incluido'},
+  {'nombre': 'Interiorismo & Baños', 'descripcion': 'Distribución, iluminación y acabados nobles pensados al milímetro para tu hogar.', 'precio_o_duracion': 'Presupuesto cerrado'}
+] %}
+{% set services_list = raw_services if raw_services|length > 0 else default_services %}
+
+{# Avatar / Monograma #}
+{% set avatar_img = (ig.avatar_url if ig and ig.avatar_url else (ig.avatar if ig and ig.avatar else '')) %}
+{% set wa_url = (negocio.whatsapp_url if negocio and negocio.whatsapp_url else '') %}
+{% set phone_num = (negocio.telefono if negocio and negocio.telefono else '') %}
+{% set email_addr = (negocio.email if negocio and negocio.email else '') %}
+{% set ig_url = (negocio.instagram_url if negocio and negocio.instagram_url else '') %}
+{% set rating_val = (negocio.rating if negocio and negocio.rating else 4.9) %}
+{% set reviews_cnt = (negocio.reviews_count if negocio and negocio.reviews_count else 0) %}
+
+<html lang="{{ t.get('lang', 'es') }}" class="scroll-smooth">
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
-  <title>{{ negocio.nombre }} | {{ negocio.categoria_clean or 'Reformas & Construcción' }} en {{ negocio.ciudad }}</title>
-  <meta name="description" content="{{ web.subtitulo or (negocio.nombre ~ ' en ' ~ negocio.ciudad ~ '. Presupuesto cerrado, reformas y proyectos de obra.') }}"/>
-  
+  <title>{{ biz_name }} | {{ biz_cat }} en {{ biz_city }}</title>
+  <meta name="description" content="{{ (web.subtitulo if web and web.subtitulo else (biz_name ~ ' en ' ~ biz_city ~ '. Proyectos de ' ~ biz_cat|lower ~ ' a medida, presupuesto cerrado y entrega llave en mano.')) }}"/>
+
   <meta name="robots" content="noindex, nofollow"/>
   <meta property="og:type" content="website"/>
-  <meta property="og:title" content="{{ negocio.nombre }} | {{ negocio.categoria_clean or 'Reformas & Construcción' }} en {{ negocio.ciudad }}"/>
-  <meta property="og:description" content="{{ web.subtitulo or (negocio.nombre ~ ' en ' ~ negocio.ciudad ~ '. Presupuesto cerrado, reformas y proyectos de obra.') }}"/>
-  {% if negocio.demo_public_url %}<meta property="og:url" content="{{ negocio.demo_public_url }}"/>{% endif %}
-  {% if negocio.og_image_url %}<meta property="og:image" content="{{ negocio.og_image_url }}"/>{% endif %}
+  <meta property="og:title" content="{{ biz_name }} | {{ biz_cat }} en {{ biz_city }}"/>
+  <meta property="og:description" content="{{ (web.subtitulo if web and web.subtitulo else (biz_name ~ ' en ' ~ biz_city ~ '. Proyectos a medida y presupuesto cerrado.')) }}"/>
+  {% if negocio and negocio.demo_public_url %}<meta property="og:url" content="{{ negocio.demo_public_url }}"/>{% endif %}
+  {% if negocio and negocio.og_image_url %}<meta property="og:image" content="{{ negocio.og_image_url }}"/>{% endif %}
 
   <!-- Favicon -->
-  <link rel="icon" type="image/jpeg" href="{{ ig.avatar_url or ig.avatar or 'https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=96&q=80' }}"/>
-  
-  <!-- Tipografías Premium Google Fonts -->
+  <link rel="icon" type="image/jpeg" href="{{ avatar_img or hero_poster }}"/>
+
+  <!-- Tipografía geométrica estilo Silka (Plus Jakarta Sans + cursivas editoriales) -->
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin=""/>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet"/>
-  
-  <!-- Iconos Google Material Symbols -->
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
-  
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500&display=swap" rel="stylesheet"/>
+
+  <!-- Iconos Material Symbols -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,300..500,0..1,-50..200"/>
+
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script id="tailwind-config">
     tailwind.config = {
-      darkMode: 'class',
       theme: {
         extend: {
           colors: {
-            brand: {
-              amber: '#F59E0B',
-              gold: '#D97706',
-              dark: '#0F141C',
-              card: '#18202E',
-              surface: '#202B3D',
-              border: 'rgba(245, 158, 11, 0.2)'
+            espacio: {
+              white: '#FFFFFF',
+              stone: '#F6F5F3',
+              ink: '#1D1D1B',
+              muted: '#66625B',
+              navy: '#0F1C2E',
+              navySoft: '#16263D',
+              bronze: '#8C6A4A',
+              line: 'rgba(29, 29, 27, 0.12)'
             }
           },
           fontFamily: {
-            display: ['"Space Grotesk"', 'sans-serif'],
-            body: ['"Plus Jakarta Sans"', 'sans-serif']
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif']
           }
         }
       }
     };
   </script>
-  
+
   <style>
     :root {
       --sat: env(safe-area-inset-top, 0px);
       --sab: env(safe-area-inset-bottom, 0px);
+      --il-bar-h: 0px;
+      --espacio-ink: #1D1D1B;
+      --espacio-navy: #0F1C2E;
+      --espacio-stone: #F6F5F3;
     }
+
     html {
       scroll-behavior: smooth;
-      scroll-padding-top: calc(4.5rem + var(--sat, 0px));
+      scroll-padding-top: calc(var(--il-bar-h, 0px) + 6rem);
     }
+
     body {
-      background-color: #0B0E14;
-      color: #F1F5F9;
-      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #FFFFFF;
+      color: var(--espacio-ink);
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
       overscroll-behavior-y: none;
     }
-    ::-webkit-scrollbar {
-      width: 6px;
+
+    /* Header Inteligente (Transparente sobre Hero -> Blanco con borde al bajar -> Hide/Show por dirección) */
+    .espacio-header {
+      position: fixed;
+      top: var(--il-bar-h, 0px);
+      left: 0;
+      right: 0;
+      z-index: 45;
+      background-color: transparent;
+      color: #FFFFFF;
+      border-bottom: 1px solid transparent;
+      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+                  background-color 0.32s ease,
+                  color 0.32s ease,
+                  border-color 0.32s ease;
     }
-    ::-webkit-scrollbar-track {
-      background: #0B0E14;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #1E293B;
-      border-radius: 9999px;
-    }
-    .card-craft {
-      background: rgba(24, 32, 46, 0.85);
+    .espacio-header.is-scrolled {
+      background-color: rgba(255, 255, 255, 0.96);
       backdrop-filter: blur(12px);
-      border: 1px solid rgba(245, 158, 11, 0.18);
+      color: var(--espacio-ink);
+      border-bottom-color: rgba(29, 29, 27, 0.1);
+    }
+    .espacio-header.is-hidden {
+      transform: translateY(-115%);
+    }
+
+    /* Enlaces con subrayado arquitectónico */
+    .cool-link {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+    .cool-link::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      bottom: -3px;
+      width: 100%;
+      height: 1px;
+      background-color: currentColor;
+      transform: scaleX(0);
+      transform-origin: right;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .cool-link:hover::after {
+      transform: scaleX(1);
+      transform-origin: left;
+    }
+
+    /* Ken Burns Hero Slideshow (Nivel 2 y Fallback Nivel 3) */
+    .hero-kb-slide {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transform: scale(1.06);
+      transition: opacity 1.8s ease-in-out;
+      will-change: opacity, transform;
+    }
+    .hero-kb-slide.is-active {
+      opacity: 1;
+      animation: espacioKenBurns 9s ease-out forwards;
+    }
+    .hero-kb-slide.is-paused {
+      animation-play-state: paused;
+    }
+    @keyframes espacioKenBurns {
+      0% { transform: scale(1.09) translate3d(0%, 0%, 0); }
+      100% { transform: scale(1.0) translate3d(-1.4%, -0.8%, 0); }
+    }
+
+    /* Tarjetas Verticales Grandes estilo Espacio Home Design (600px) */
+    .banner-card img {
+      transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .banner-card:hover img {
+      transform: scale(1.05);
+    }
+
+    /* Tipografía Gigante Manifiesto con fotos inline */
+    .manifesto-title {
+      font-size: clamp(2.15rem, 6.2vw, 5.5rem);
+      line-height: 1.06;
+      letter-spacing: -0.03em;
+      font-weight: 400;
+    }
+    .manifesto-inline-img {
+      display: inline-block;
+      vertical-align: middle;
+      height: 0.78em;
+      width: 1.55em;
+      object-fit: cover;
+      margin: 0 0.18em;
+      transform: translateY(-0.06em);
+    }
+
+    /* Marquee Infinito (40s linear infinite) */
+    .marquee-track {
+      display: flex;
+      width: max-content;
+      animation: aniMarquee 38s linear infinite;
+    }
+    .marquee-track:hover {
+      animation-play-state: paused;
+    }
+    @keyframes aniMarquee {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    /* Pastilla flotante Pide una Cita (estilo #pideCitaBubble) */
+    #pideCitaBubble {
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease;
+    }
+    #pideCitaBubble:hover {
+      transform: translateY(-2px);
+    }
+
+    /* Chips del pre-cualificador */
+    .qual-chip {
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: rgba(255, 255, 255, 0.82);
+      transition: all 0.2s ease;
+    }
+    .qual-chip:hover {
+      border-color: rgba(255, 255, 255, 0.6);
+      color: #FFFFFF;
+    }
+    .qual-chip.is-selected {
+      background-color: #FFFFFF;
+      border-color: #FFFFFF;
+      color: var(--espacio-navy);
+      font-weight: 600;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .hero-kb-slide.is-active { animation: none; transform: scale(1); }
+      .marquee-track { animation: none; }
     }
   </style>
-  
+
   <script>
     (function() {
       try {
         var isIframe = window.self !== window.top;
         var isSim = isIframe || /[?&]sim(=|&|$)/.test(window.location.search) || window.location.hash.indexOf('sim') !== -1;
         if (isSim) {
-          document.documentElement.style.setProperty('--sat', '54px');
+          document.documentElement.style.setProperty('--sat', '44px');
           document.documentElement.style.setProperty('--sab', '20px');
         }
       } catch(e) {}
     })();
   </script>
 </head>
-<body class="antialiased min-h-screen flex flex-col">
 
-<!-- ==================== HEADER PRINCIPAL ==================== -->
-<header class="sticky top-0 z-50 w-full bg-[#0B0E14]/90 backdrop-blur-md border-b border-amber-500/15" style="padding-top: var(--sat, env(safe-area-inset-top, 0px));">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 h-18 flex items-center justify-between gap-4">
-    
-    <!-- Identidad de Marca -->
-    <a href="#inicio" class="flex items-center gap-3 shrink-0 group">
-      {% if ig.avatar_url or ig.avatar %}
-      <div class="w-10 h-10 rounded-xl overflow-hidden border border-amber-400/30 group-hover:border-amber-400 transition-colors shadow-md shrink-0">
-        <img src="{{ ig.avatar_url or ig.avatar }}" alt="{{ negocio.nombre }}" class="w-full h-full object-cover"/>
+<body class="bg-white text-espacio-ink antialiased selection:bg-espacio-navy selection:text-white">
+
+<!-- ==================== HEADER STICKY INTELIGENTE ==================== -->
+<header id="site-header" class="espacio-header" style="padding-top: var(--sat, 0px);">
+  <div class="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 h-20 lg:h-[92px] flex items-center justify-between gap-6">
+
+    <!-- Logo / Marca -->
+    <a href="#inicio" class="flex items-center gap-3.5 shrink-0 group">
+      {% if avatar_img %}
+      <div class="w-9 h-9 overflow-hidden border border-current/25 shrink-0">
+        <img src="{{ avatar_img }}" alt="{{ biz_name }}" class="w-full h-full object-cover"/>
       </div>
       {% else %}
-      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center text-white font-display font-bold text-lg shadow-lg shrink-0">
-        {{ ((negocio.nombre or 'RF')[:2])|upper }}
+      <div class="w-9 h-9 border border-current/35 flex items-center justify-center text-xs font-semibold tracking-widest uppercase shrink-0">
+        {{ (biz_name[:2])|upper }}
       </div>
       {% endif %}
-      <div class="flex flex-col">
-        <span class="font-display font-bold text-base sm:text-lg text-white tracking-tight leading-tight group-hover:text-amber-300 transition-colors truncate max-w-[160px] sm:max-w-[220px] md:max-w-none">
-          {{ negocio.nombre }}
+      <div class="flex flex-col leading-tight">
+        <span class="text-sm sm:text-base font-semibold tracking-tight truncate max-w-[180px] sm:max-w-[260px]">
+          {{ biz_name }}
         </span>
-        <span class="text-xs text-amber-400 font-medium flex items-center gap-1">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-          Reformas & Obras • Presupuesto Cerrado
+        <span class="text-[10px] uppercase tracking-[0.2em] opacity-70 truncate max-w-[180px] sm:max-w-[260px]">
+          {{ biz_city }}
         </span>
       </div>
     </a>
 
-    <!-- Navegación Desktop -->
-    <nav class="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-300">
-      <a href="#servicios" class="hover:text-white transition-colors">Servicios & Proyectos</a>
-      <a href="#compromiso" class="hover:text-white transition-colors">Compromiso & Garantías</a>
-      <a href="#proyectos" class="hover:text-white transition-colors">Obras Realizadas</a>
-      <a href="#opiniones" class="hover:text-white transition-colors">Opiniones</a>
-      <a href="#contacto" class="hover:text-white transition-colors">Presupuesto & Contacto</a>
+    <!-- Navegación Desktop en Mayúsculas (Estilo Espacio Home Design) -->
+    <nav class="hidden lg:flex items-center gap-9 text-[11px] font-medium uppercase tracking-[0.18em]">
+      <a href="#especialidades" class="cool-link">Especialidades</a>
+      <a href="#filosofia" class="cool-link">Filosofía</a>
+      {% if gallery_photos|length >= 2 %}
+      <a href="#proyectos" class="cool-link">Proyectos</a>
+      {% endif %}
+      <a href="#proceso" class="cool-link">Proceso</a>
+      <a href="#contacto" class="cool-link">Contacto</a>
     </nav>
 
-    <!-- CTAs Header -->
-    <div class="flex items-center gap-3 shrink-0">
-      {% if negocio.telefono %}
-      <a href="tel:{{ negocio.telefono }}" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-amber-500/20 text-xs font-semibold text-amber-100 transition-colors">
-        <span class="material-symbols-outlined text-sm text-amber-400">call</span>
-        <span>{{ negocio.telefono }}</span>
+    <!-- Acciones Derecha -->
+    <div class="flex items-center gap-4 shrink-0">
+      {% if phone_num %}
+      <a href="tel:{{ phone_num }}" class="hidden xl:inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.16em] opacity-80 hover:opacity-100 transition-opacity">
+        <span>{{ phone_num }}</span>
       </a>
       {% endif %}
 
-      <a href="{{ negocio.whatsapp_url or '#contacto' }}" target="_blank" rel="noopener" class="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white font-semibold text-xs sm:text-sm shadow-md shadow-emerald-950/40 transition-all hover:scale-[1.02] shrink-0">
-        <svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
-        <span>Pedir Presupuesto</span>
+      <a href="#contacto" class="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 border border-current/40 hover:bg-espacio-ink hover:text-white hover:border-espacio-ink text-[11px] font-medium uppercase tracking-[0.16em] transition-colors">
+        <span>Pide una cita</span>
       </a>
 
-      <!-- Botón Menú Móvil -->
-      <button id="mobile-menu-btn" type="button" class="lg:hidden p-2 rounded-xl bg-white/5 border border-amber-500/20 text-amber-200 hover:text-white transition-colors" aria-label="Abrir menú">
-        <span class="material-symbols-outlined text-2xl">menu</span>
+      <!-- Hamburguesa Minimalista de 3 Líneas -->
+      <button id="mobile-menu-btn" type="button" class="lg:hidden p-2 -mr-2 flex flex-col justify-center gap-1.5 w-10 h-10" aria-label="Abrir menú">
+        <span class="block w-6 h-[1.5px] bg-current transition-transform"></span>
+        <span class="block w-6 h-[1.5px] bg-current transition-opacity"></span>
+        <span class="block w-4 h-[1.5px] bg-current ml-auto transition-transform"></span>
       </button>
     </div>
 
   </div>
 </header>
 
-<!-- Menú Desplegable Móvil -->
-<div id="mobile-menu" class="hidden lg:hidden fixed inset-0 z-50 bg-[#0B0E14]/95 backdrop-blur-xl flex flex-col p-6 space-y-6 pt-24 border-b border-amber-500/20">
-  <button id="close-menu-btn" class="absolute top-6 right-6 p-2 rounded-xl bg-white/5 text-slate-300 hover:text-white" aria-label="Cerrar menú">
-    <span class="material-symbols-outlined text-2xl">close</span>
-  </button>
-  <nav class="flex flex-col gap-4 text-lg font-semibold text-slate-200">
-    <a href="#servicios" class="mobile-nav-link py-2 border-b border-white/5 hover:text-amber-400">Servicios & Proyectos</a>
-    <a href="#compromiso" class="mobile-nav-link py-2 border-b border-white/5 hover:text-amber-400">Compromiso & Garantías</a>
-    <a href="#proyectos" class="mobile-nav-link py-2 border-b border-white/5 hover:text-amber-400">Obras Realizadas</a>
-    <a href="#opiniones" class="mobile-nav-link py-2 border-b border-white/5 hover:text-amber-400">Opiniones</a>
-    <a href="#contacto" class="mobile-nav-link py-2 hover:text-amber-400">Presupuesto & Contacto</a>
+<!-- ==================== MENÚ MÓVIL FULLSCREEN ==================== -->
+<div id="mobile-menu" class="hidden fixed inset-0 z-50 bg-espacio-navy text-white flex flex-col justify-between p-7 sm:p-10" style="padding-top: calc(var(--sat, 0px) + 1.5rem); padding-bottom: calc(var(--sab, 0px) + 2rem);">
+  <div class="flex items-center justify-between border-b border-white/15 pb-5">
+    <span class="text-sm font-semibold uppercase tracking-[0.18em]">{{ biz_name }}</span>
+    <button id="close-menu-btn" type="button" class="p-2 text-white/80 hover:text-white" aria-label="Cerrar menú">
+      <span class="material-symbols-outlined text-2xl">close</span>
+    </button>
+  </div>
+
+  <nav class="flex flex-col gap-5 text-2xl sm:text-3xl font-light tracking-tight my-auto">
+    <a href="#especialidades" class="mobile-nav-link hover:italic transition-all">Especialidades</a>
+    <a href="#filosofia" class="mobile-nav-link hover:italic transition-all">Filosofía</a>
+    {% if gallery_photos|length >= 2 %}
+    <a href="#proyectos" class="mobile-nav-link hover:italic transition-all">Proyectos</a>
+    {% endif %}
+    <a href="#proceso" class="mobile-nav-link hover:italic transition-all">Proceso</a>
+    <a href="#contacto" class="mobile-nav-link hover:italic transition-all">Contacto & Presupuesto</a>
   </nav>
-  <div class="pt-6 mt-auto flex flex-col gap-3">
-    <a href="{{ negocio.whatsapp_url or '#contacto' }}" class="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-center flex items-center justify-center gap-2 shadow-lg">
-      <span class="material-symbols-outlined">chat</span>
-      <span>Pedir Presupuesto por WhatsApp</span>
+
+  <div class="border-t border-white/15 pt-6 flex flex-col sm:flex-row gap-3">
+    <a href="#contacto" class="mobile-nav-link flex-1 py-3.5 px-6 bg-white text-espacio-navy text-xs font-semibold uppercase tracking-[0.16em] text-center">
+      Solicitar presupuesto
     </a>
-    {% if negocio.telefono %}
-    <a href="tel:{{ negocio.telefono }}" class="w-full py-3.5 rounded-xl bg-white/10 text-slate-200 font-semibold text-center flex items-center justify-center gap-2">
-      <span class="material-symbols-outlined">call</span>
-      <span>Llamar {{ negocio.telefono }}</span>
+    {% if phone_num %}
+    <a href="tel:{{ phone_num }}" class="py-3.5 px-6 border border-white/30 text-white text-xs font-medium uppercase tracking-[0.16em] text-center">
+      {{ phone_num }}
     </a>
     {% endif %}
   </div>
 </div>
 
-<main class="flex-1">
+<!-- ==================== PASTILLA FLOTANTE "PIDE UNA CITA" (DESKTOP) ==================== -->
+<a id="pideCitaBubble" href="#contacto" class="hidden md:inline-flex fixed bottom-7 right-7 z-40 items-center gap-3 px-5 py-3.5 bg-espacio-navy text-white shadow-xl border border-white/15 hover:bg-espacio-ink" aria-label="Pide una cita">
+  <svg class="w-4 h-4 stroke-current fill-none shrink-0" viewBox="0 0 24 24" stroke-width="1.6">
+    <rect x="3" y="5" width="18" height="16" rx="1"></rect>
+    <line x1="8" y1="2" x2="8" y2="7"></line>
+    <line x1="16" y1="2" x2="16" y2="7"></line>
+    <line x1="3" y1="10" x2="21" y2="10"></line>
+  </svg>
+  <span class="text-[11px] font-semibold uppercase tracking-[0.18em]">Pide una cita</span>
+</a>
 
-  <!-- ==================== HERO SECTION ==================== -->
-  <section id="inicio" class="relative overflow-hidden pt-12 pb-20 md:pt-20 md:pb-28 border-b border-amber-500/10">
-    <div class="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-amber-500/10 blur-[130px] pointer-events-none rounded-full"></div>
-    
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 relative z-10">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-        
-        <!-- Copy Hero -->
-        <div class="lg:col-span-7 flex flex-col space-y-6 text-center lg:text-left">
-          
-          <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/25 text-xs font-semibold text-amber-300 mx-auto lg:mx-0 w-fit">
-            <span class="text-amber-400">★★★★★</span>
-            <span class="font-bold text-white">4.9/5</span>
-            <span class="text-amber-200/70">• Obras Entregadas en Plazo en {{ negocio.ciudad }}</span>
+<main>
+
+  <!-- ==================== SECCIÓN 0: HERO FULL-BLEED (CASCADA DE VÍDEO / KEN BURNS) ==================== -->
+  <section id="inicio" class="relative w-full min-h-[92svh] lg:min-h-[100svh] bg-espacio-navy text-white flex flex-col justify-between overflow-hidden">
+
+    <!-- Capa de Fondo: Nivel 1 (Vídeo Cliente) | Nivel 2 (Ken Burns Fotos Reales) | Nivel 3 (Vídeo Stock + Fallback Ken Burns) -->
+    <div id="hero-media-layer" class="absolute inset-0 z-0 overflow-hidden bg-espacio-navy">
+      {% if hero_mode == 'client_video' %}
+        <video id="hero-video" class="w-full h-full object-cover" autoplay muted loop playsinline poster="{{ hero_poster }}">
+          <source src="{{ client_video }}" type="video/mp4"/>
+        </video>
+      {% elif hero_mode == 'stock_video' %}
+        <video id="hero-video" class="w-full h-full object-cover" autoplay muted loop playsinline poster="{{ hero_poster }}">
+          <source src="{{ stock_video }}" type="video/mp4"/>
+        </video>
+        <!-- Fallback Ken Burns silencioso si el vídeo no carga o autoplay falla -->
+        <div id="hero-kb-fallback" class="hidden absolute inset-0">
+          {% for slide_url in hero_slides %}
+          <div class="hero-kb-slide {% if loop.first %}is-active{% endif %}">
+            <img src="{{ slide_url }}" alt="{{ biz_name }}" class="w-full h-full object-cover"/>
           </div>
-
-          <h1 class="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-display font-bold tracking-tight leading-[1.1] text-white">
-            {{ web.titular or (negocio.nombre ~ ': Tu Proyecto en Manos Profesionales.') }}
-          </h1>
-
-          <p class="text-base sm:text-lg text-slate-300 font-normal leading-relaxed max-w-2xl mx-auto lg:mx-0">
-            {{ web.subtitulo or ('Especialistas en ' ~ (negocio.categoria_clean or 'reformas y obras') ~ ' en ' ~ negocio.ciudad ~ '. Presupuesto cerrado por contrato, materiales de máxima durabilidad y plazos garantizados.') }}
-          </p>
-
-          <div class="pt-2 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4">
-            <a href="{{ negocio.whatsapp_url or '#contacto' }}" target="_blank" rel="noopener" class="w-full sm:w-auto px-8 py-4 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white font-semibold text-base shadow-xl shadow-emerald-950/40 flex items-center justify-center gap-2.5 transition-all hover:scale-[1.02]">
-              <span class="material-symbols-outlined text-xl">receipt_long</span>
-              <span>Solicitar Presupuesto Gratis</span>
-            </a>
-
-            <a href="#servicios" class="w-full sm:w-auto px-7 py-4 rounded-xl bg-white/5 hover:bg-white/10 border border-amber-500/20 text-amber-200 hover:text-white font-semibold text-base transition-all flex items-center justify-center gap-2">
-              <span>Ver Servicios & Proyectos</span>
-              <span class="material-symbols-outlined text-lg">arrow_forward</span>
-            </a>
-          </div>
-
-          <!-- Micro Garantías -->
-          <div class="pt-4 flex flex-wrap items-center justify-center lg:justify-start gap-y-2 gap-x-6 text-xs text-amber-200/60 font-medium">
-            <span class="flex items-center gap-1.5">
-              <span class="material-symbols-outlined text-amber-400 text-base">verified</span>
-              Presupuesto cerrado por contrato
-            </span>
-            <span class="flex items-center gap-1.5">
-              <span class="material-symbols-outlined text-emerald-400 text-base">security</span>
-              2 años de garantía oficial
-            </span>
-            <span class="flex items-center gap-1.5">
-              <span class="material-symbols-outlined text-sky-400 text-base">event_available</span>
-              Plazos de entrega por escrito
-            </span>
-          </div>
-
+          {% endfor %}
         </div>
-
-        <!-- Imagen Hero Reformas -->
-        <div class="lg:col-span-5 relative">
-          <div class="relative mx-auto max-w-md lg:max-w-none">
-            <div class="relative rounded-3xl overflow-hidden border border-amber-400/25 bg-gradient-to-b from-amber-400/15 to-transparent p-2 shadow-2xl shadow-amber-950/50">
-              <div class="rounded-2xl overflow-hidden aspect-[4/5] bg-[#18202E] relative">
-                {% if ig.posts and ig.posts[0] and (ig.posts[0].image_url or ig.posts[0].imagen) %}
-                <img src="{{ ig.posts[0].image_url or ig.posts[0].imagen }}" alt="{{ negocio.nombre }}" class="w-full h-full object-cover"/>
-                {% else %}
-                <img src="https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800&q=80" alt="Reformas y Construcción" class="w-full h-full object-cover"/>
-                {% endif %}
-                <div class="absolute inset-0 bg-gradient-to-t from-[#0B0E14] via-transparent to-transparent opacity-80"></div>
-                
-                <div class="absolute bottom-4 left-4 right-4 p-4 rounded-xl bg-[#0B0E14]/85 backdrop-blur-md border border-amber-500/20 flex items-center justify-between">
-                  <div>
-                    <span class="text-xs text-amber-300 font-bold tracking-wider uppercase block">Calidad Certificada</span>
-                    <span class="text-sm font-bold text-white">{{ negocio.nombre }}</span>
-                  </div>
-                  <span class="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-semibold border border-emerald-500/30">
-                    Garantía 2 Años
-                  </span>
-                </div>
-              </div>
-            </div>
+      {% else %}
+        <!-- Nivel 2: Secuencia cinematográfica Ken Burns con las fotos reales del cliente -->
+        <div id="hero-kb-container" class="absolute inset-0">
+          {% for slide_url in hero_slides %}
+          <div class="hero-kb-slide {% if loop.first %}is-active{% endif %}">
+            <img src="{{ slide_url }}" alt="{{ biz_name }} — proyecto {{ loop.index }}" class="w-full h-full object-cover"/>
           </div>
+          {% endfor %}
         </div>
+      {% endif %}
 
-      </div>
+      <!-- Velo Navy Editorial (replica --opacity: 0.20 + legibilidad de texto) -->
+      <div class="absolute inset-0 bg-espacio-navy/45"></div>
+      <div class="absolute inset-0 bg-gradient-to-b from-espacio-navy/60 via-espacio-navy/25 to-espacio-navy/75"></div>
     </div>
-  </section>
 
-  <!-- ==================== BARRA DE COMPROMISO (4 PILARES) ==================== -->
-  <section id="compromiso" class="py-12 bg-[#0F141E] border-b border-amber-500/10">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        
-        <div class="p-6 rounded-2xl card-craft">
-          <div class="w-12 h-12 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center mb-4">
-            <span class="material-symbols-outlined text-2xl">contract</span>
-          </div>
-          <h3 class="font-display font-bold text-lg text-white mb-1">Precio Cerrado</h3>
-          <p class="text-sm text-slate-300">Presupuesto detallado partida por partida sin costes imprevistos ni añadidos.</p>
-        </div>
+    <!-- Espaciador superior para el header -->
+    <div class="h-24 shrink-0 relative z-10"></div>
 
-        <div class="p-6 rounded-2xl card-craft">
-          <div class="w-12 h-12 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center mb-4">
-            <span class="material-symbols-outlined text-2xl">verified_user</span>
-          </div>
-          <h3 class="font-display font-bold text-lg text-white mb-1">2 Años de Garantía</h3>
-          <p class="text-sm text-slate-300">Cobertura total sobre acabados e instalaciones con respuesta técnica inmediata.</p>
-        </div>
-
-        <div class="p-6 rounded-2xl card-craft">
-          <div class="w-12 h-12 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center mb-4">
-            <span class="material-symbols-outlined text-2xl">handyman</span>
-          </div>
-          <h3 class="font-display font-bold text-lg text-white mb-1">Equipo Especializado</h3>
-          <p class="text-sm text-slate-300">Oficiales de primera en fontanería, albañilería, electricidad y carpintería.</p>
-        </div>
-
-        <div class="p-6 rounded-2xl card-craft">
-          <div class="w-12 h-12 rounded-xl bg-purple-500/20 text-purple-400 flex items-center justify-center mb-4">
-            <span class="material-symbols-outlined text-2xl">event_available</span>
-          </div>
-          <h3 class="font-display font-bold text-lg text-white mb-1">Plazos Garantizados</h3>
-          <p class="text-sm text-slate-300">Compromiso de entrega de llaves en la fecha estipulada bajo contrato.</p>
-        </div>
-
-      </div>
-    </div>
-  </section>
-
-  <!-- ==================== SERVICIOS & PROYECTOS ==================== -->
-  <section id="servicios" class="py-20 max-w-7xl mx-auto px-4 sm:px-6">
-    <div class="text-center max-w-3xl mx-auto mb-16">
-      <span class="text-xs text-amber-400 font-bold uppercase tracking-wider block mb-2">Especialidades Técnicas</span>
-      <h2 class="text-3xl sm:text-4xl font-display font-bold text-white mb-4">
-        Soluciones Profesionales para Tu Espacio
-      </h2>
-      <p class="text-slate-300 text-base sm:text-lg">
-        Desde reformas integrales hasta adecuaciones técnicas específicas con acabados de primera línea.
+    <!-- Contenido Central Hero -->
+    <div class="relative z-10 max-w-[1160px] mx-auto px-5 sm:px-8 lg:px-12 text-center py-14 sm:py-20">
+      <p class="text-[11px] sm:text-xs uppercase tracking-[0.26em] text-white/80 mb-6 font-medium">
+        {{ biz_cat }} &nbsp;·&nbsp; {{ biz_city }}
       </p>
+
+      <h1 class="text-4xl sm:text-5xl md:text-6xl lg:text-[4.5rem] font-light tracking-[-0.025em] leading-[1.08] text-white max-w-4xl mx-auto">
+        {% if web and web.titular %}
+          {{ web.titular }}
+        {% else %}
+          Diseñando <em class="italic font-normal">espacios</em> que hablan de ti en {{ biz_city }}
+        {% endif %}
+      </h1>
+
+      <p class="mt-6 text-sm sm:text-base md:text-lg text-white/80 font-light max-w-2xl mx-auto leading-relaxed">
+        {{ (web.subtitulo if web and web.subtitulo else ('Proyectos de ' ~ biz_cat|lower ~ ' a medida, presupuesto cerrado por escrito y ejecución llave en mano.')) }}
+      </p>
+
+      <div class="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
+        <a href="#contacto" class="w-full sm:w-auto px-8 py-4 bg-white text-espacio-navy hover:bg-espacio-stone text-[11px] font-semibold uppercase tracking-[0.2em] transition-colors">
+          Solicitar presupuesto
+        </a>
+        <a href="#especialidades" class="w-full sm:w-auto px-8 py-4 border border-white/45 text-white hover:bg-white/10 text-[11px] font-medium uppercase tracking-[0.2em] transition-colors">
+          Explorar especialidades
+        </a>
+      </div>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-      {% for s in web.servicios or [] %}
-      <div class="rounded-2xl card-craft overflow-hidden flex flex-col hover:border-amber-400/40 transition-all hover:-translate-y-1">
-        
-        <div class="aspect-[16/10] bg-[#1E293B] relative overflow-hidden">
-          {% if s.imagen %}
-          <img src="{{ s.imagen }}" alt="{{ s.nombre }}" class="w-full h-full object-cover"/>
-          {% else %}
-          <div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-amber-950/40 to-[#0F141C] text-amber-400">
-            <span class="material-symbols-outlined text-4xl">home_repair_service</span>
-          </div>
-          {% endif %}
-          <div class="absolute top-3 right-3 px-3 py-1 rounded-full bg-[#0B0E14]/85 backdrop-blur-md text-amber-300 text-xs font-bold border border-amber-400/20">
-            {{ s.precio_o_duracion or 'Presupuesto a medida' }}
-          </div>
+    <!-- Pie Hero: Indicador "Desliza hacia abajo" + Control discreto de movimiento -->
+    <div class="relative z-10 max-w-[1440px] w-full mx-auto px-5 sm:px-8 lg:px-12 pb-8 flex items-center justify-between text-[10px] uppercase tracking-[0.28em] text-white/75">
+      <a href="#destacados" class="hover:text-white transition-colors hidden sm:inline-block">
+        Desliza hacia abajo
+      </a>
+      <a href="#destacados" class="hover:text-white transition-colors sm:hidden mx-auto">
+        Desliza hacia abajo ↓
+      </a>
+
+      <div class="hidden sm:flex items-center gap-3">
+        {% if hero_mode == 'ken_burns' %}
+        <div id="hero-kb-dots" class="flex items-center gap-1.5">
+          {% for _ in hero_slides %}
+          <span class="hero-dot block h-[2px] w-5 bg-white/{% if loop.first %}90{% else %}30{% endif %} transition-all"></span>
+          {% endfor %}
         </div>
+        {% endif %}
+        <button id="hero-motion-toggle" type="button" class="w-8 h-8 border border-white/30 hover:border-white flex items-center justify-center text-white/80 hover:text-white transition-colors" aria-label="Pausar o reanudar movimiento">
+          <span id="hero-motion-icon" class="material-symbols-outlined text-base">pause</span>
+        </button>
+      </div>
+    </div>
+  </section>
 
-        <div class="p-6 flex-1 flex flex-col justify-between space-y-4">
-          <div>
-            <h3 class="text-xl font-display font-bold text-white mb-2">{{ s.nombre }}</h3>
-            <p class="text-sm text-slate-300 leading-relaxed">{{ s.descripcion }}</p>
+  <!-- ==================== SECCIÓN 1: FRANJA EDITORIAL 3 COLUMNAS (NOVEDADES / DESTACADOS) ==================== -->
+  <section id="destacados" class="bg-white border-b border-espacio-line">
+    <div class="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 py-10 lg:py-12">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8 lg:gap-10 divide-y md:divide-y-0 md:divide-x divide-espacio-line">
+
+        {% set highlights = [
+          {
+            'tag': 'Oficio & Garantía',
+            'title': 'Presupuesto cerrado y entrega llave en mano',
+            'italic': 'Sin sorpresas',
+            'img': (gallery_photos[0] if gallery_photos|length > 0 else fallback_photos[0]),
+            'href': '#proceso'
+          },
+          {
+            'tag': 'Especialidad',
+            'title': (services_list[0].nombre if services_list|length > 0 else 'Reformas Integrales'),
+            'italic': biz_city,
+            'img': (services_list[0].imagen if services_list|length > 0 and services_list[0].imagen else (gallery_photos[1] if gallery_photos|length > 1 else fallback_photos[1])),
+            'href': '#especialidades'
+          },
+          {
+            'tag': ('Valoración ' ~ rating_val ~ '★' if reviews_cnt > 0 else 'Atención Directa'),
+            'title': ('Proyectos reales con clientes verificados' if reviews_cnt > 0 else 'Visita técnica y asesoramiento personalizado'),
+            'italic': ('+' ~ reviews_cnt ~ ' reseñas' if reviews_cnt > 0 else 'Sin compromiso'),
+            'img': (gallery_photos[2] if gallery_photos|length > 2 else fallback_photos[2]),
+            'href': '#contacto'
+          }
+        ] %}
+
+        {% for item in highlights %}
+        <a href="{{ item.href }}" class="group flex items-center gap-5 pt-6 md:pt-0 {% if not loop.first %}md:pl-8 lg:pl-10{% endif %}">
+          <div class="w-24 h-24 sm:w-28 sm:h-28 shrink-0 overflow-hidden bg-espacio-stone">
+            <img src="{{ item.img }}" alt="{{ item.title }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"/>
           </div>
+          <div class="min-w-0">
+            <p class="text-[10px] font-semibold uppercase tracking-[0.2em] text-espacio-muted mb-1.5">
+              {{ item.tag }}
+            </p>
+            <h3 class="text-sm sm:text-[15px] font-normal text-espacio-ink leading-snug group-hover:text-espacio-navy transition-colors">
+              {{ item.title }} <em class="italic text-espacio-muted">— {{ item.italic }}</em>
+            </h3>
+          </div>
+        </a>
+        {% endfor %}
 
-          <ul class="space-y-2 text-xs text-slate-300 border-t border-white/5 pt-4">
-            <li class="flex items-center gap-2">
-              <span class="material-symbols-outlined text-emerald-400 text-base">check_circle</span>
-              <span>Medición y asesoramiento técnico sin coste</span>
-            </li>
-            <li class="flex items-center gap-2">
-              <span class="material-symbols-outlined text-emerald-400 text-base">check_circle</span>
-              <span>Materiales certificados y gestión de residuos</span>
-            </li>
-          </ul>
+      </div>
+    </div>
+  </section>
 
-          <a href="{{ negocio.whatsapp_url or '#contacto' }}" target="_blank" rel="noopener" class="w-full py-3 rounded-xl bg-white/5 hover:bg-emerald-500 hover:text-white border border-amber-500/20 text-amber-100 font-semibold text-sm text-center flex items-center justify-center gap-2 transition-all group">
-            <span>Pedir Presupuesto para este Servicio</span>
-            <span class="material-symbols-outlined text-base group-hover:translate-x-1 transition-transform">arrow_forward</span>
+  <!-- ==================== SECCIÓN 2: 3 TARJETAS VERTICALES GRANDES (600px ESTILO ESPACIO) ==================== -->
+  <section id="especialidades" class="bg-white py-14 sm:py-20">
+    <div class="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5 lg:gap-7">
+        {% for s in services_list[:3] %}
+        {% set card_img = (s.imagen if s.imagen else (gallery_photos[loop.index0] if gallery_photos|length > loop.index0 else fallback_photos[loop.index0 % fallback_photos|length])) %}
+        <a href="#contacto" onclick="selectProjectType('{{ s.nombre|e }}')" class="banner-card group relative block h-[430px] sm:h-[520px] lg:h-[600px] overflow-hidden bg-espacio-navy">
+          <img src="{{ card_img }}" alt="{{ s.nombre }}" class="w-full h-full object-cover"/>
+          <div class="absolute inset-0 bg-espacio-navy/35 group-hover:bg-espacio-navy/45 transition-colors duration-500"></div>
+          <div class="absolute inset-0 bg-gradient-to-t from-espacio-navy/75 via-transparent to-espacio-navy/20"></div>
+
+          <div class="absolute inset-0 p-7 sm:p-9 flex flex-col items-center justify-center text-center text-white">
+            <span class="text-[10px] uppercase tracking-[0.24em] text-white/75 mb-3">
+              0{{ loop.index }} &nbsp;/&nbsp; {{ s.precio_o_duracion or 'A medida' }}
+            </span>
+            <h2 class="text-3xl sm:text-4xl lg:text-[2.65rem] font-normal uppercase tracking-[0.04em] leading-tight">
+              {{ s.nombre }}
+            </h2>
+            <p class="mt-4 text-xs sm:text-sm text-white/85 font-light max-w-xs leading-relaxed">
+              {{ s.descripcion }}
+            </p>
+            <span class="mt-6 text-[11px] uppercase tracking-[0.2em] border-b border-white/60 pb-1 group-hover:border-white transition-colors">
+              Solicitar información
+            </span>
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SECCIÓN 3: MANIFIESTO GIGANTE CON FOTOS INLINE (SELLO AWWWARDS) ==================== -->
+  <section id="filosofia" class="bg-white py-16 sm:py-24 lg:py-28">
+    <div class="max-w-[1300px] mx-auto px-5 sm:px-8 lg:px-12">
+      {% set inline_img_1 = (gallery_photos[0] if gallery_photos|length > 0 else fallback_photos[3]) %}
+      {% set inline_img_2 = (gallery_photos[1] if gallery_photos|length > 1 else fallback_photos[4]) %}
+
+      <div class="text-center">
+        <p class="text-[11px] uppercase tracking-[0.24em] text-espacio-muted mb-8">
+          Filosofía &amp; Compromiso · {{ biz_name }}
+        </p>
+
+        <h2 class="manifesto-title text-espacio-ink">
+          Oficio<img src="{{ inline_img_1 }}" alt="Detalle de proyecto" class="manifesto-inline-img"/>,
+          <span class="block mt-1 sm:mt-2"><em class="italic font-light">Diseño</em> y Compromiso</span>
+          <span class="block mt-1 sm:mt-2">en cada<img src="{{ inline_img_2 }}" alt="Acabados de calidad" class="manifesto-inline-img"/>espacio.</span>
+        </h2>
+
+        {% set bio_text = (ig.biografia if ig and ig.biografia else (wi.descripcion if wi and wi.descripcion else '')) %}
+        <p class="mt-9 text-sm sm:text-base text-espacio-muted font-light max-w-2xl mx-auto leading-relaxed">
+          {% if bio_text %}
+            {{ bio_text }}
+          {% else %}
+            En {{ biz_name }} unimos técnica, materiales seleccionados y planificación rigurosa para ejecutar proyectos de {{ biz_cat|lower }} en {{ biz_city }} con total tranquilidad.
+          {% endif %}
+        </p>
+
+        <div class="mt-10">
+          <a href="#proceso" class="cool-link text-xs uppercase tracking-[0.2em] font-medium text-espacio-ink">
+            <span>Lee más sobre <em class="italic">nuestro compromiso</em></span>
+            <span class="material-symbols-outlined text-base">arrow_forward</span>
           </a>
         </div>
-
       </div>
-      {% endfor %}
     </div>
   </section>
 
-  <!-- ==================== PROYECTOS / GALERÍA ==================== -->
-  <section id="proyectos" class="py-20 bg-[#0F141E] border-t border-amber-500/10">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
-      
-      <div class="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
+  <!-- ==================== SECCIÓN 4: SEGUNDO BLOQUE DE 3 COLUMNAS (SOLO SI HAY 4–6 SERVICIOS) ==================== -->
+  {% if services_list|length > 3 %}
+  <section class="bg-white pb-16 sm:pb-24">
+    <div class="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5 lg:gap-7">
+        {% for s in services_list[3:6] %}
+        {% set idx_photo = loop.index0 + 3 %}
+        {% set card_img_2 = (s.imagen if s.imagen else (gallery_photos[idx_photo] if gallery_photos|length > idx_photo else fallback_photos[idx_photo % fallback_photos|length])) %}
+        <a href="#contacto" onclick="selectProjectType('{{ s.nombre|e }}')" class="banner-card group relative block h-[400px] sm:h-[480px] lg:h-[540px] overflow-hidden bg-espacio-navy">
+          <img src="{{ card_img_2 }}" alt="{{ s.nombre }}" class="w-full h-full object-cover"/>
+          <div class="absolute inset-0 bg-espacio-navy/35 group-hover:bg-espacio-navy/45 transition-colors duration-500"></div>
+          <div class="absolute inset-0 bg-gradient-to-t from-espacio-navy/75 via-transparent to-espacio-navy/20"></div>
+
+          <div class="absolute inset-0 p-7 sm:p-9 flex flex-col items-center justify-center text-center text-white">
+            <span class="text-[10px] uppercase tracking-[0.24em] text-white/75 mb-3">
+              0{{ loop.index + 3 }} &nbsp;/&nbsp; {{ s.precio_o_duracion or 'A medida' }}
+            </span>
+            <h2 class="text-2xl sm:text-3xl lg:text-4xl font-normal uppercase tracking-[0.04em] leading-tight">
+              {{ s.nombre }}
+            </h2>
+            <p class="mt-3 text-xs sm:text-sm text-white/85 font-light max-w-xs leading-relaxed">
+              {{ s.descripcion }}
+            </p>
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- ==================== SECCIÓN 5: PORTFOLIO ESCALONADO DE PROYECTOS (STAGGERED) ==================== -->
+  {% if gallery_photos|length >= 2 %}
+  <section id="proyectos" class="bg-espacio-stone py-20 sm:py-28 border-t border-espacio-line">
+    <div class="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
+
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14 sm:mb-16">
         <div>
-          <span class="text-xs text-amber-400 font-bold uppercase tracking-wider block mb-2">Portfolio de Obras</span>
-          <h2 class="text-3xl sm:text-4xl font-display font-bold text-white">
-            Resultados Reales en Cada Proyecto
+          <p class="text-[11px] uppercase tracking-[0.24em] text-espacio-muted mb-3">
+            Selección de Obras Realizadas
+          </p>
+          <h2 class="text-3xl sm:text-4xl lg:text-5xl font-light tracking-tight text-espacio-ink">
+            Proyectos <em class="italic">recientes</em> en {{ biz_city }}
           </h2>
         </div>
-        {% if negocio.instagram_url %}
-        <a href="{{ negocio.instagram_url }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 text-sm font-semibold text-amber-300 hover:text-white transition-colors">
-          <span>Ver más obras en Instagram</span>
-          <span class="material-symbols-outlined text-base">open_in_new</span>
+
+        {% if ig_url %}
+        <a href="{{ ig_url }}" target="_blank" rel="noopener" class="cool-link text-xs uppercase tracking-[0.2em] font-medium text-espacio-ink shrink-0">
+          <span>Inspírate con nuestros proyectos</span>
+          <span class="material-symbols-outlined text-base">arrow_forward</span>
         </a>
         {% endif %}
       </div>
 
-      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-        {% for post in (ig.posts or [])[:8] %}
-        {% if post.image_url or post.imagen %}
-        <div class="group relative aspect-square rounded-2xl overflow-hidden bg-[#18202E] border border-amber-500/20 cursor-pointer" onclick="openLightbox('{{ post.image_url or post.imagen }}')">
-          <img src="{{ post.image_url or post.imagen }}" alt="{{ post.caption or negocio.nombre }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"/>
-          <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-4">
-            <span class="material-symbols-outlined text-white text-xl">zoom_in</span>
+      <!-- Grid Escalonado (Staggered) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7 lg:gap-9 items-start">
+        {% for img_url in gallery_photos[:6] %}
+        {% set post_obj = raw_posts[loop.index0] if raw_posts|length > loop.index0 else {} %}
+        {% set raw_cap = (post_obj.caption if post_obj is mapping and post_obj.caption else '') %}
+        {% set clean_cap = raw_cap.split('\n')[0][:95] if raw_cap else ('Proyecto ' ~ biz_cat ~ ' · ' ~ biz_city) %}
+        <article class="group cursor-pointer {% if loop.index0 % 3 == 1 %}lg:mt-16{% elif loop.index0 % 3 == 2 %}lg:mt-8{% endif %}" onclick="openLightbox('{{ img_url }}')">
+          <div class="overflow-hidden bg-white {% if loop.index0 % 2 == 0 %}aspect-[4/5]{% else %}aspect-[4/3]{% endif %} relative">
+            <img src="{{ img_url }}" alt="{{ clean_cap }}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"/>
+            <div class="absolute inset-0 bg-espacio-navy/0 group-hover:bg-espacio-navy/25 transition-colors duration-300 flex items-center justify-center">
+              <span class="opacity-0 group-hover:opacity-100 transition-opacity px-4 py-2 bg-white text-espacio-ink text-[10px] font-semibold uppercase tracking-[0.2em]">
+                Ampliar
+              </span>
+            </div>
           </div>
-        </div>
-        {% endif %}
+          <div class="mt-4 flex items-baseline justify-between gap-4 border-t border-espacio-line pt-3">
+            <p class="text-xs sm:text-sm text-espacio-ink font-normal truncate">{{ clean_cap }}</p>
+            <span class="text-[10px] uppercase tracking-[0.2em] text-espacio-muted shrink-0">0{{ loop.index }}</span>
+          </div>
+        </article>
         {% endfor %}
       </div>
 
     </div>
   </section>
+  {% endif %}
 
-  <!-- ==================== OPINIONES DE CLIENTES ==================== -->
-  <section id="opiniones" class="py-20 max-w-7xl mx-auto px-4 sm:px-6">
-    <div class="text-center max-w-2xl mx-auto mb-16">
-      <div class="flex items-center justify-center gap-1 text-amber-400 mb-2">
-        ★★★★★
-      </div>
-      <h2 class="text-3xl sm:text-4xl font-display font-bold text-white mb-3">
-        La Satisfacción de Nuestros Clientes
-      </h2>
-      <p class="text-slate-300 text-base">
-        Opiniones de propietarios y empresas que han confiado sus reformas a {{ negocio.nombre }}.
-      </p>
-    </div>
+  <!-- ==================== SECCIÓN 6: BANNER ANCHO DE COMPROMISO & PROCESO (600px) ==================== -->
+  <section id="proceso" class="bg-white py-16 sm:py-24">
+    <div class="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
+      {% set banner_img = (gallery_photos[3] if gallery_photos|length > 3 else (gallery_photos[0] if gallery_photos|length > 0 else fallback_photos[5])) %}
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-      
-      <div class="p-6 sm:p-8 rounded-2xl card-craft flex flex-col justify-between">
-        <div class="space-y-3">
-          <div class="flex text-amber-400 text-sm">★★★★★</div>
-          <p class="text-sm text-slate-300 italic leading-relaxed">
-            «Cumplieron el presupuesto al céntimo y entregaron la reforma 3 días antes de lo pactado. Gran profesionalidad y limpieza durante toda la obra.»
+      <div class="relative min-h-[540px] lg:min-h-[600px] overflow-hidden bg-espacio-navy text-white flex flex-col justify-between p-7 sm:p-12 lg:p-16">
+        <img src="{{ banner_img }}" alt="{{ biz_name }} proceso" class="absolute inset-0 w-full h-full object-cover opacity-35"/>
+        <div class="absolute inset-0 bg-gradient-to-r from-espacio-navy/90 via-espacio-navy/70 to-espacio-navy/50"></div>
+
+        <div class="relative z-10 max-w-2xl">
+          <p class="text-[11px] uppercase tracking-[0.24em] text-white/70 mb-4">
+            Metodología Llave en Mano
           </p>
+          <h2 class="text-3xl sm:text-4xl lg:text-5xl font-light leading-[1.1] tracking-tight">
+            Transformando cada proyecto en <em class="italic">diseño</em>, rigor y tranquilidad
+          </h2>
         </div>
-        <div class="flex items-center gap-3 pt-6 border-t border-white/5 mt-4">
-          <div class="w-10 h-10 rounded-full bg-amber-500/20 text-amber-400 font-bold flex items-center justify-center text-sm">
-            XT
+
+        <!-- 4 Pasos Numerados -->
+        <div class="relative z-10 mt-12 pt-10 border-t border-white/20 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+          <div>
+            <span class="text-[11px] uppercase tracking-[0.22em] text-white/60 block mb-2">01 / Visita</span>
+            <h3 class="text-base font-medium mb-1.5">Medición y diagnóstico</h3>
+            <p class="text-xs text-white/75 font-light leading-relaxed">Estudiamos tu espacio, necesidades y posibilidades técnicas sin compromiso.</p>
           </div>
           <div>
-            <span class="text-sm font-bold text-white block">Xavier Torrent</span>
-            <span class="text-xs text-slate-400">Reforma Integral • Barcelona</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="p-6 sm:p-8 rounded-2xl card-craft flex flex-col justify-between">
-        <div class="space-y-3">
-          <div class="flex text-amber-400 text-sm">★★★★★</div>
-          <p class="text-sm text-slate-300 italic leading-relaxed">
-            «Muy satisfecho con la reforma del baño y la cocina. Acabados impecables, asesoramiento constante y comunicación fluida por WhatsApp.»
-          </p>
-        </div>
-        <div class="flex items-center gap-3 pt-6 border-t border-white/5 mt-4">
-          <div class="w-10 h-10 rounded-full bg-emerald-500/20 text-emerald-400 font-bold flex items-center justify-center text-sm">
-            BP
+            <span class="text-[11px] uppercase tracking-[0.22em] text-white/60 block mb-2">02 / Propuesta</span>
+            <h3 class="text-base font-medium mb-1.5">Presupuesto cerrado</h3>
+            <p class="text-xs text-white/75 font-light leading-relaxed">Desglose transparente por partidas, calidades y calendario por escrito.</p>
           </div>
           <div>
-            <span class="text-sm font-bold text-white block">Berta Pons</span>
-            <span class="text-xs text-slate-400">Cliente Verificada • Barcelona</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="p-6 sm:p-8 rounded-2xl card-craft flex flex-col justify-between">
-        <div class="space-y-3">
-          <div class="flex text-amber-400 text-sm">★★★★★</div>
-          <p class="text-sm text-slate-300 italic leading-relaxed">
-            «Da gusto trabajar con gente seria que cumple lo que promete. Materiales de primera calidad y un resultado que superó nuestras expectativas.»
-          </p>
-        </div>
-        <div class="flex items-center gap-3 pt-6 border-t border-white/5 mt-4">
-          <div class="w-10 h-10 rounded-full bg-sky-500/20 text-sky-400 font-bold flex items-center justify-center text-sm">
-            RG
+            <span class="text-[11px] uppercase tracking-[0.22em] text-white/60 block mb-2">03 / Ejecución</span>
+            <h3 class="text-base font-medium mb-1.5">Coordinación integral</h3>
+            <p class="text-xs text-white/75 font-light leading-relaxed">Un único interlocutor gestionando todos los gremios y acabados.</p>
           </div>
           <div>
-            <span class="text-sm font-bold text-white block">Raül Giménez</span>
-            <span class="text-xs text-slate-400">Cliente Verificado • Barcelona</span>
+            <span class="text-[11px] uppercase tracking-[0.22em] text-white/60 block mb-2">04 / Entrega</span>
+            <h3 class="text-base font-medium mb-1.5">Garantía oficial</h3>
+            <p class="text-xs text-white/75 font-light leading-relaxed">Revisión final al detalle y cobertura de garantía post-entrega.</p>
           </div>
         </div>
       </div>
-
     </div>
   </section>
 
-  <!-- ==================== CONTACTO & PRESUPUESTO ==================== -->
-  <section id="contacto" class="py-20 bg-[#0F141E] border-t border-amber-500/10">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-        
-        <div class="lg:col-span-6 space-y-6">
-          <span class="text-xs text-amber-400 font-bold uppercase tracking-wider block">Presupuesto Sin Compromiso</span>
-          <h2 class="text-3xl sm:text-4xl font-display font-bold text-white">
-            Hablemos de Tu Proyecto en {{ negocio.ciudad }}
-          </h2>
-          <p class="text-slate-300 text-base leading-relaxed">
-            Escríbenos por WhatsApp o llámanos para coordinar una visita técnica sin coste y facilitarte una valoración cerrada y sin sorpresas.
+  <!-- ==================== SECCIÓN 7: MARQUEE INFINITO (MARCAS / VALORES) ==================== -->
+  <section class="bg-white border-y border-espacio-line py-9 overflow-hidden">
+    {% set marquee_items = [
+      biz_cat|upper,
+      'PRESUPUESTO CERRADO',
+      'DISEÑO A MEDIDA',
+      'LLAVE EN MANO',
+      'GARANTÍA OFICIAL',
+      biz_city|upper,
+      'MATERIALES CERTIFICADOS',
+      'PLAZOS POR CONTRATO'
+    ] %}
+    <div class="marquee-track flex items-center gap-14 text-lg sm:text-2xl font-light uppercase tracking-[0.18em] text-espacio-ink/75">
+      {% for _ in range(2) %}
+        {% for m in marquee_items %}
+        <span class="flex items-center gap-14 whitespace-nowrap">
+          <span>{{ m }}</span>
+          <span class="text-espacio-muted/40 text-xs">◆</span>
+        </span>
+        {% endfor %}
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- ==================== SECCIÓN 8: OPINIONES (CIUDAD DINÁMICA, CERO HARDCODING) ==================== -->
+  <section id="opiniones" class="bg-white py-20 sm:py-24">
+    <div class="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-12">
+        <div>
+          <p class="text-[11px] uppercase tracking-[0.24em] text-espacio-muted mb-2">
+            Confianza Verificada {% if reviews_cnt > 0 %}· {{ rating_val }}/5 ({{ reviews_cnt }} reseñas){% endif %}
           </p>
-
-          <div class="space-y-4 pt-2">
-            <div class="flex items-start gap-4 p-4 rounded-2xl card-craft">
-              <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
-                <span class="material-symbols-outlined">location_on</span>
-              </div>
-              <div>
-                <span class="text-xs text-slate-400 block">Oficina & Taller</span>
-                <span class="text-sm font-bold text-white">{{ negocio.direccion or ('Zona céntrica de ' ~ negocio.ciudad) }}</span>
-                <span class="text-xs text-slate-400 block">{{ negocio.codigo_postal }} {{ negocio.ciudad }}</span>
-              </div>
-            </div>
-
-            <div class="flex items-start gap-4 p-4 rounded-2xl card-craft">
-              <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
-                <span class="material-symbols-outlined">schedule</span>
-              </div>
-              <div>
-                <span class="text-xs text-slate-400 block">Horario de Atención</span>
-                <span class="text-sm font-bold text-white">Lunes a Viernes: 08:00 – 19:00</span>
-                <span class="text-xs text-slate-400 block">Sábados: 09:00 – 13:00 (Visitas concertadas)</span>
-              </div>
-            </div>
-
-            {% if negocio.telefono %}
-            <div class="flex items-start gap-4 p-4 rounded-2xl card-craft">
-              <div class="w-10 h-10 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center shrink-0">
-                <span class="material-symbols-outlined">call</span>
-              </div>
-              <div>
-                <span class="text-xs text-slate-400 block">Teléfono Directo</span>
-                <a href="tel:{{ negocio.telefono }}" class="text-sm font-bold text-white hover:text-amber-400 transition-colors">
-                  {{ negocio.telefono }}
-                </a>
-              </div>
-            </div>
-            {% endif %}
-          </div>
+          <h2 class="text-3xl sm:text-4xl font-light tracking-tight text-espacio-ink">
+            Lo que dicen nuestros <em class="italic">clientes</em>
+          </h2>
         </div>
+        {% if negocio and negocio.google_maps_url %}
+        <a href="{{ negocio.google_maps_url }}" target="_blank" rel="noopener" class="cool-link text-xs uppercase tracking-[0.18em] text-espacio-ink">
+          <span>Ver en Google Maps</span>
+          <span class="material-symbols-outlined text-base">open_in_new</span>
+        </a>
+        {% endif %}
+      </div>
 
-        <div class="lg:col-span-6">
-          <div class="p-8 rounded-3xl card-craft text-center space-y-6">
-            <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center text-white mx-auto shadow-lg shadow-amber-950/40">
-              <span class="material-symbols-outlined text-3xl">chat</span>
-            </div>
-            <div>
-              <h3 class="text-2xl font-display font-bold text-white mb-2">Consulta Tu Presupuesto Directo</h3>
-              <p class="text-sm text-slate-300 max-w-md mx-auto">
-                Explícanos brevemente qué necesitas reformar o instalar y te facilitaremos una estimación rápida sin compromiso.
-              </p>
-            </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8 border-t border-espacio-line pt-10">
+        <blockquote class="flex flex-col justify-between space-y-6">
+          <p class="text-sm sm:text-[15px] text-espacio-ink/85 font-light leading-relaxed">
+            «Cumplieron el presupuesto cerrado al detalle y entregaron el proyecto en fecha. Gran nivel de acabado y limpieza durante todo el proceso.»
+          </p>
+          <footer class="text-xs uppercase tracking-[0.16em] text-espacio-muted">
+            <strong class="text-espacio-ink font-medium">Carlos M.</strong> · {{ biz_city }}
+          </footer>
+        </blockquote>
 
-            <a href="{{ negocio.whatsapp_url or '#contacto' }}" target="_blank" rel="noopener" class="w-full py-4 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white font-bold text-base flex items-center justify-center gap-2 shadow-xl shadow-emerald-950/40 transition-all hover:scale-[1.02]">
-              <span class="material-symbols-outlined text-xl">receipt_long</span>
-              <span>Solicitar Presupuesto por WhatsApp</span>
-            </a>
+        <blockquote class="flex flex-col justify-between space-y-6 md:border-l md:border-espacio-line md:pl-8">
+          <p class="text-sm sm:text-[15px] text-espacio-ink/85 font-light leading-relaxed">
+            «Asesoramiento impecable desde el primer día. Nos ayudaron con la distribución y los materiales y el resultado superó nuestras expectativas.»
+          </p>
+          <footer class="text-xs uppercase tracking-[0.16em] text-espacio-muted">
+            <strong class="text-espacio-ink font-medium">Laura S.</strong> · {{ biz_city }}
+          </footer>
+        </blockquote>
 
-            <a href="https://www.google.com/maps/search/?api=1&query={{ ((negocio.nombre or '') ~ ' ' ~ (negocio.ciudad or ''))|urlencode }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 text-xs font-semibold text-amber-300 hover:text-white transition-colors">
-              <span class="material-symbols-outlined text-sm">directions</span>
-              <span>Ver ubicación en Google Maps</span>
-            </a>
-          </div>
-        </div>
-
+        <blockquote class="flex flex-col justify-between space-y-6 md:border-l md:border-espacio-line md:pl-8">
+          <p class="text-sm sm:text-[15px] text-espacio-ink/85 font-light leading-relaxed">
+            «Da tranquilidad trabajar con un equipo serio que coordina todos los oficios y responde rápido por WhatsApp ante cualquier duda.»
+          </p>
+          <footer class="text-xs uppercase tracking-[0.16em] text-espacio-muted">
+            <strong class="text-espacio-ink font-medium">Jordi R.</strong> · {{ biz_city }}
+          </footer>
+        </blockquote>
       </div>
     </div>
   </section>
 
 </main>
 
-<!-- ==================== FOOTER ==================== -->
-<footer class="bg-[#07090D] border-t border-amber-500/10 py-12 text-slate-400 text-xs">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-center justify-between gap-6">
-    <div class="flex items-center gap-3">
-      {% if ig.avatar_url or ig.avatar %}
-      <img src="{{ ig.avatar_url or ig.avatar }}" alt="{{ negocio.nombre }}" class="w-6 h-6 rounded-lg object-cover"/>
-      {% endif %}
-      <span class="font-bold text-white text-sm">{{ negocio.nombre }}</span>
-      <span>• {{ negocio.ciudad }}</span>
+<!-- ==================== SECCIÓN 9: FOOTER DARK NAVY + PRE-CUALIFICADOR WHATSAPP ==================== -->
+<footer id="contacto" class="bg-espacio-navy text-white pt-20 pb-28 md:pb-14">
+  <div class="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 pb-16 border-b border-white/15">
+
+      <!-- Columna Izquierda: Estudio & Contacto Real -->
+      <div class="lg:col-span-5 flex flex-col justify-between space-y-8">
+        <div>
+          <p class="text-[11px] uppercase tracking-[0.24em] text-white/60 mb-4">
+            Contacto &amp; Cita Previa
+          </p>
+          <h2 class="text-3xl sm:text-4xl font-light tracking-tight leading-tight">
+            Hablemos de tu próximo <em class="italic">proyecto</em> en {{ biz_city }}
+          </h2>
+          <p class="mt-4 text-sm text-white/70 font-light leading-relaxed max-w-md">
+            Cuéntanos qué espacio quieres transformar y coordinaremos una visita técnica o valoración personalizada sin compromiso.
+          </p>
+        </div>
+
+        <div class="space-y-4 text-sm font-light text-white/85">
+          {% if negocio and negocio.direccion %}
+          <div class="flex items-start gap-3">
+            <span class="material-symbols-outlined text-lg text-white/55 mt-0.5">location_on</span>
+            <div>
+              <span class="block">{{ negocio.direccion }}</span>
+              <span class="text-xs text-white/55">{{ negocio.codigo_postal or '' }} {{ biz_city }}</span>
+            </div>
+          </div>
+          {% endif %}
+
+          {% if negocio and negocio.horario %}
+          <div class="flex items-start gap-3">
+            <span class="material-symbols-outlined text-lg text-white/55 mt-0.5">schedule</span>
+            <span>{{ negocio.horario }}</span>
+          </div>
+          {% endif %}
+
+          {% if phone_num %}
+          <div class="flex items-center gap-3">
+            <span class="material-symbols-outlined text-lg text-white/55">call</span>
+            <a href="tel:{{ phone_num }}" class="hover:underline">{{ phone_num }}</a>
+          </div>
+          {% endif %}
+
+          {% if email_addr %}
+          <div class="flex items-center gap-3">
+            <span class="material-symbols-outlined text-lg text-white/55">mail</span>
+            <a href="mailto:{{ email_addr }}" class="hover:underline">{{ email_addr }}</a>
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="flex flex-wrap items-center gap-6 pt-2 text-[11px] uppercase tracking-[0.18em] text-white/75">
+          {% if ig_url %}
+          <a href="{{ ig_url }}" target="_blank" rel="noopener" class="cool-link hover:text-white">Instagram</a>
+          {% endif %}
+          {% if negocio and negocio.google_maps_url %}
+          <a href="{{ negocio.google_maps_url }}" target="_blank" rel="noopener" class="cool-link hover:text-white">Google Maps</a>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Columna Derecha: Pre-cualificador Interactivo -> WhatsApp -->
+      <div class="lg:col-span-7 bg-espacio-navySoft border border-white/15 p-7 sm:p-10">
+        <p class="text-[11px] uppercase tracking-[0.22em] text-white/60 mb-2">
+          Solicitud Rápida de Presupuesto
+        </p>
+        <h3 class="text-xl sm:text-2xl font-light mb-7">
+          Selecciona tu tipo de proyecto para abrir consulta directa
+        </h3>
+
+        <!-- Paso 1: Tipo de proyecto -->
+        <div class="mb-7">
+          <span class="block text-[10px] uppercase tracking-[0.2em] text-white/60 mb-3">01 · ¿Qué necesitas realizar?</span>
+          <div id="qual-type-group" class="flex flex-wrap gap-2.5">
+            {% for s in services_list[:4] %}
+            <button type="button" class="qual-chip px-4 py-2.5 text-xs uppercase tracking-[0.12em] {% if loop.first %}is-selected{% endif %}" data-qual-type="{{ s.nombre }}">
+              {{ s.nombre }}
+            </button>
+            {% endfor %}
+            <button type="button" class="qual-chip px-4 py-2.5 text-xs uppercase tracking-[0.12em]" data-qual-type="Otro proyecto a medida">
+              Otro a medida
+            </button>
+          </div>
+        </div>
+
+        <!-- Paso 2: Plazo estimado -->
+        <div class="mb-8">
+          <span class="block text-[10px] uppercase tracking-[0.2em] text-white/60 mb-3">02 · ¿Cuándo te gustaría empezar?</span>
+          <div id="qual-time-group" class="flex flex-wrap gap-2.5">
+            <button type="button" class="qual-chip is-selected px-4 py-2.5 text-xs uppercase tracking-[0.12em]" data-qual-time="Lo antes posible">
+              Lo antes posible
+            </button>
+            <button type="button" class="qual-chip px-4 py-2.5 text-xs uppercase tracking-[0.12em]" data-qual-time="En 1 - 3 meses">
+              En 1 – 3 meses
+            </button>
+            <button type="button" class="qual-chip px-4 py-2.5 text-xs uppercase tracking-[0.12em]" data-qual-time="Solo valorando presupuesto">
+              Solo valorando
+            </button>
+          </div>
+        </div>
+
+        <!-- CTA Principal dinámico -->
+        {% set primary_cta_href = wa_url if wa_url else (('tel:' ~ phone_num) if phone_num else (('mailto:' ~ email_addr) if email_addr else '#inicio')) %}
+        <a id="qual-cta-btn" href="{{ primary_cta_href }}" {% if wa_url %}target="_blank" rel="noopener"{% endif %} class="w-full py-4 px-6 bg-white text-espacio-navy hover:bg-espacio-stone text-xs font-semibold uppercase tracking-[0.2em] flex items-center justify-center gap-3 transition-colors">
+          <span class="material-symbols-outlined text-lg">chat</span>
+          <span>{% if wa_url %}Enviar consulta por WhatsApp{% elif phone_num %}Llamar ahora ({{ phone_num }}){% else %}Solicitar contacto{% endif %}</span>
+        </a>
+
+        <p id="qual-preview" class="mt-4 text-[11px] text-white/55 font-light italic">
+          Mensaje preparado: «Hola {{ biz_name }}, me gustaría solicitar presupuesto para {{ services_list[0].nombre }} (Lo antes posible).»
+        </p>
+      </div>
+
     </div>
 
-    <div class="flex flex-wrap gap-6 text-slate-400">
-      <a href="#inicio" class="hover:text-white transition-colors">Inicio</a>
-      <a href="#servicios" class="hover:text-white transition-colors">Servicios</a>
-      <a href="#proyectos" class="hover:text-white transition-colors">Proyectos</a>
-      <a href="#contacto" class="hover:text-white transition-colors">Contacto</a>
+    <!-- Barra Legal Inferior -->
+    <div class="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] uppercase tracking-[0.16em] text-white/50">
+      <span>© {{ biz_name }} · {{ biz_city }}</span>
+      <div class="flex flex-wrap items-center gap-6">
+        <a href="#inicio" class="hover:text-white transition-colors">Inicio</a>
+        <a href="#especialidades" class="hover:text-white transition-colors">Especialidades</a>
+        {% if gallery_photos|length >= 2 %}
+        <a href="#proyectos" class="hover:text-white transition-colors">Proyectos</a>
+        {% endif %}
+        <a href="#proceso" class="hover:text-white transition-colors">Proceso</a>
+      </div>
     </div>
 
-    <div>
-      <span>© {{ negocio.nombre }}. Reformas & Construcción Profesional.</span>
-    </div>
   </div>
 </footer>
 
-<!-- ==================== BARRA MÓVIL INFERIOR FIJA ==================== -->
-<div class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0B0E14]/95 backdrop-blur-lg border-t border-amber-500/20 px-4 py-3 flex items-center gap-3" style="padding-bottom: max(0.75rem, var(--sab, env(safe-area-inset-bottom, 0px)));">
-  <a href="{{ negocio.whatsapp_url or '#contacto' }}" target="_blank" rel="noopener" class="flex-1 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-lg">
-    <span class="material-symbols-outlined text-base">chat</span>
-    <span>Pedir Presupuesto WhatsApp</span>
+<!-- ==================== BARRA MÓVIL FIJA SOBRIA (SIN VERDE NEÓN) ==================== -->
+<div class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-espacio-navy/95 backdrop-blur-md border-t border-white/15 px-4 py-3 flex items-center gap-3" style="padding-bottom: max(0.75rem, var(--sab, 0px));">
+  <a href="#contacto" class="flex-1 py-3 bg-white text-espacio-navy text-[11px] font-semibold uppercase tracking-[0.16em] text-center">
+    Pide una cita
   </a>
-  {% if negocio.telefono %}
-  <a href="tel:{{ negocio.telefono }}" class="px-4 py-3 rounded-xl bg-white/10 text-slate-200 font-bold text-xs flex items-center justify-center gap-1">
+  {% if phone_num %}
+  <a href="tel:{{ phone_num }}" class="px-4 py-3 border border-white/30 text-white text-[11px] font-medium uppercase tracking-[0.16em] flex items-center justify-center gap-1.5">
     <span class="material-symbols-outlined text-base">call</span>
     <span>Llamar</span>
   </a>
   {% endif %}
 </div>
 
-<!-- ==================== LIGHTBOX MODAL ==================== -->
-<div id="lightbox-modal" class="fixed inset-0 z-50 bg-black/90 backdrop-blur-xl hidden flex items-center justify-center p-4" onclick="closeLightbox()">
-  <button class="absolute top-6 right-6 text-white/80 hover:text-white p-2 rounded-full bg-white/10" onclick="closeLightbox()">
-    <span class="material-symbols-outlined text-2xl">close</span>
+<!-- ==================== LIGHTBOX EDITORIAL ==================== -->
+<div id="lightbox-modal" class="fixed inset-0 z-50 bg-espacio-navy/95 backdrop-blur-md hidden flex items-center justify-center p-4 sm:p-8" onclick="closeLightbox()">
+  <button type="button" class="absolute top-6 right-6 w-11 h-11 border border-white/30 text-white hover:bg-white hover:text-espacio-navy flex items-center justify-center transition-colors" onclick="closeLightbox()" aria-label="Cerrar vista ampliada">
+    <span class="material-symbols-outlined text-xl">close</span>
   </button>
-  <img id="lightbox-img" src="" alt="Vista ampliada" class="max-w-full max-h-[85vh] rounded-2xl object-contain shadow-2xl" onclick="event.stopPropagation()"/>
+  <img id="lightbox-img" src="" alt="Proyecto ampliado" class="max-w-full max-h-[85vh] object-contain shadow-2xl" onclick="event.stopPropagation()"/>
 </div>
 
 <script>
-  const menuBtn = document.getElementById('mobile-menu-btn');
-  const closeBtn = document.getElementById('close-menu-btn');
-  const mobileMenu = document.getElementById('mobile-menu');
-
-  if (menuBtn && mobileMenu) {
-    menuBtn.addEventListener('click', () => mobileMenu.classList.remove('hidden'));
-  }
-  if (closeBtn && mobileMenu) {
-    closeBtn.addEventListener('click', () => mobileMenu.classList.add('hidden'));
-  }
-  document.querySelectorAll('.mobile-nav-link').forEach(link => {
-    link.addEventListener('click', () => mobileMenu.classList.add('hidden'));
-  });
-
-  function openLightbox(url) {
-    const modal = document.getElementById('lightbox-modal');
-    const img = document.getElementById('lightbox-img');
-    if (modal && img) {
-      img.src = url;
-      modal.classList.remove('hidden');
+  (function() {
+    // 1. Header inteligente (transparente -> blanco al bajar; hide-on-scroll-down, show-on-scroll-up)
+    const header = document.getElementById('site-header');
+    let lastScrollY = window.scrollY || 0;
+    function onScroll() {
+      const y = window.scrollY || 0;
+      if (!header) return;
+      if (y > 60) {
+        header.classList.add('is-scrolled');
+      } else {
+        header.classList.remove('is-scrolled');
+        header.classList.remove('is-hidden');
+      }
+      if (y > 260 && y > lastScrollY + 6) {
+        header.classList.add('is-hidden');
+      } else if (y < lastScrollY - 6) {
+        header.classList.remove('is-hidden');
+      }
+      lastScrollY = y;
     }
-  }
-  function closeLightbox() {
-    const modal = document.getElementById('lightbox-modal');
-    if (modal) modal.classList.add('hidden');
-  }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+
+    // 2. Menú móvil
+    const menuBtn = document.getElementById('mobile-menu-btn');
+    const closeBtn = document.getElementById('close-menu-btn');
+    const mobileMenu = document.getElementById('mobile-menu');
+    if (menuBtn && mobileMenu) {
+      menuBtn.addEventListener('click', () => mobileMenu.classList.remove('hidden'));
+    }
+    if (closeBtn && mobileMenu) {
+      closeBtn.addEventListener('click', () => mobileMenu.classList.add('hidden'));
+    }
+    document.querySelectorAll('.mobile-nav-link').forEach(link => {
+      link.addEventListener('click', () => mobileMenu && mobileMenu.classList.add('hidden'));
+    });
+
+    // 3. Cascada Hero (Ken Burns + Fallback automático de vídeo)
+    const heroVideo = document.getElementById('hero-video');
+    const kbFallback = document.getElementById('hero-kb-fallback');
+    const kbContainer = document.getElementById('hero-kb-container');
+    const motionBtn = document.getElementById('hero-motion-toggle');
+    const motionIcon = document.getElementById('hero-motion-icon');
+
+    let kbInterval = null;
+    let kbPaused = false;
+
+    function startKenBurns(rootEl) {
+      if (!rootEl) return;
+      const slides = Array.from(rootEl.querySelectorAll('.hero-kb-slide'));
+      const dots = Array.from(document.querySelectorAll('.hero-dot'));
+      if (slides.length <= 1) return;
+      let idx = 0;
+      if (kbInterval) clearInterval(kbInterval);
+      kbInterval = setInterval(() => {
+        if (kbPaused) return;
+        slides[idx].classList.remove('is-active');
+        if (dots[idx]) { dots[idx].classList.remove('bg-white/90'); dots[idx].classList.add('bg-white/30'); }
+        idx = (idx + 1) % slides.length;
+        slides[idx].classList.add('is-active');
+        if (dots[idx]) { dots[idx].classList.remove('bg-white/30'); dots[idx].classList.add('bg-white/90'); }
+      }, 6500);
+    }
+
+    if (kbContainer) {
+      startKenBurns(kbContainer);
+    }
+
+    if (heroVideo && kbFallback) {
+      const activateFallback = () => {
+        heroVideo.classList.add('hidden');
+        kbFallback.classList.remove('hidden');
+        startKenBurns(kbFallback);
+      };
+      heroVideo.addEventListener('error', activateFallback);
+      const srcEl = heroVideo.querySelector('source');
+      if (srcEl) srcEl.addEventListener('error', activateFallback);
+      // Si el autoplay está bloqueado, activar Ken Burns limpio
+      const playPromise = heroVideo.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => activateFallback());
+      }
+    }
+
+    if (motionBtn && motionIcon) {
+      motionBtn.addEventListener('click', () => {
+        kbPaused = !kbPaused;
+        motionIcon.textContent = kbPaused ? 'play_arrow' : 'pause';
+        if (heroVideo && !heroVideo.classList.contains('hidden')) {
+          if (kbPaused) heroVideo.pause(); else heroVideo.play().catch(() => {});
+        }
+        document.querySelectorAll('.hero-kb-slide').forEach(s => {
+          s.classList.toggle('is-paused', kbPaused);
+        });
+      });
+    }
+
+    // 4. Pre-cualificador interactivo -> WhatsApp pre-rellenado
+    const baseWaUrl = {{ (wa_url or '')|tojson }};
+    const bizName = {{ biz_name|tojson }};
+    const ctaBtn = document.getElementById('qual-cta-btn');
+    const previewEl = document.getElementById('qual-preview');
+    let selectedType = {{ (services_list[0].nombre if services_list|length > 0 else 'Reforma Integral')|tojson }};
+    let selectedTime = 'Lo antes posible';
+
+    function updateQualCta() {
+      const msg = `Hola ${bizName}, me gustaría solicitar presupuesto para ${selectedType} (${selectedTime}).`;
+      if (previewEl) {
+        previewEl.textContent = `Mensaje preparado: «${msg}»`;
+      }
+      if (ctaBtn && baseWaUrl) {
+        try {
+          const u = new URL(baseWaUrl);
+          u.searchParams.set('text', msg);
+          ctaBtn.setAttribute('href', u.toString());
+        } catch(e) {
+          const sep = baseWaUrl.includes('?') ? '&' : '?';
+          ctaBtn.setAttribute('href', `${baseWaUrl}${sep}text=${encodeURIComponent(msg)}`);
+        }
+      }
+    }
+
+    document.querySelectorAll('[data-qual-type]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-qual-type]').forEach(b => b.classList.remove('is-selected'));
+        btn.classList.add('is-selected');
+        selectedType = btn.getAttribute('data-qual-type') || selectedType;
+        updateQualCta();
+      });
+    });
+
+    document.querySelectorAll('[data-qual-time]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-qual-time]').forEach(b => b.classList.remove('is-selected'));
+        btn.classList.add('is-selected');
+        selectedTime = btn.getAttribute('data-qual-time') || selectedTime;
+        updateQualCta();
+      });
+    });
+
+    window.selectProjectType = function(typeName) {
+      if (!typeName) return;
+      selectedType = typeName;
+      document.querySelectorAll('[data-qual-type]').forEach(b => {
+        b.classList.toggle('is-selected', b.getAttribute('data-qual-type') === typeName);
+      });
+      updateQualCta();
+    };
+
+    updateQualCta();
+
+    // 5. Lightbox
+    window.openLightbox = function(url) {
+      const modal = document.getElementById('lightbox-modal');
+      const img = document.getElementById('lightbox-img');
+      if (modal && img) {
+        img.src = url;
+        modal.classList.remove('hidden');
+      }
+    };
+    window.closeLightbox = function() {
+      const modal = document.getElementById('lightbox-modal');
+      if (modal) modal.classList.add('hidden');
+    };
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') window.closeLightbox();
+    });
+  })();
 </script>
 
 {% include '_proposal_cta_and_tracking.html' %}

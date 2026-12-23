@@ -195,47 +195,47 @@ DESIGN_ARCHETYPES = {
     "craft_build": {
         "template_file": "stitch_craft_build.html",
         "layout_type": "craft_build",
-        "headline_font": "'Outfit', sans-serif",
+        "headline_font": "'Plus Jakarta Sans', sans-serif",
         "body_font": "'Plus Jakarta Sans', sans-serif",
-        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap",
-        "color_seed": "#d97706",
-        "primary": "#8d4b00",
-        "primary_container": "#b15f00",
+        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500&display=swap",
+        "color_seed": "#0f1c2e", # Deep Architectural Navy (Espacio Home Design)
+        "primary": "#0f1c2e",
+        "primary_container": "#1d1d1b",
         "on_primary": "#ffffff",
-        "accent": "#ffdcc3",
-        # Modo Oscuro
-        "bg_surface": "#0b1c30",
-        "card_surface": "rgba(15, 23, 42, 0.9)",
-        "border_color": "rgba(217, 119, 6, 0.3)",
-        "text_primary": "#f8f9ff",
+        "accent": "#8c6a4a",
+        # Modo Oscuro (Bloques Navy Editorial)
+        "bg_surface": "#0f1c2e",
+        "card_surface": "#16263d",
+        "border_color": "rgba(255, 255, 255, 0.14)",
+        "text_primary": "#ffffff",
         "text_secondary": "#cbd5e1",
-        "header_bg": "rgba(11, 28, 48, 0.92)",
-        "drawer_bg": "#0b1c30",
-        "badge_bg": "rgba(217, 119, 6, 0.18)",
-        "badge_text": "#fbbf24",
-        # Modo Claro
-        "light_bg_surface": "#f8f9ff",
-        "light_card_surface": "#ffffff",
-        "light_border_color": "rgba(226, 232, 240, 0.9)",
-        "light_text_primary": "#0b1c30",
-        "light_text_secondary": "#554336",
-        "light_header_bg": "rgba(248, 249, 255, 0.94)",
+        "header_bg": "rgba(15, 28, 46, 0.94)",
+        "drawer_bg": "#0f1c2e",
+        "badge_bg": "rgba(255, 255, 255, 0.12)",
+        "badge_text": "#ffffff",
+        # Modo Claro (Principal / Referencia Editorial Espacio Home Design)
+        "light_bg_surface": "#ffffff",
+        "light_card_surface": "#f7f6f4",
+        "light_border_color": "rgba(29, 29, 27, 0.12)",
+        "light_text_primary": "#1d1d1b",
+        "light_text_secondary": "#66625b",
+        "light_header_bg": "rgba(255, 255, 255, 0.96)",
         "light_drawer_bg": "#ffffff",
-        "light_badge_bg": "rgba(217, 119, 6, 0.15)",
-        "light_badge_text": "#8d4b00",
-        "light_pill_bg": "rgba(217, 119, 6, 0.08)",
-        "light_pill_border": "rgba(217, 119, 6, 0.25)",
+        "light_badge_bg": "rgba(29, 29, 27, 0.06)",
+        "light_badge_text": "#1d1d1b",
+        "light_pill_bg": "rgba(29, 29, 27, 0.05)",
+        "light_pill_border": "rgba(29, 29, 27, 0.14)",
         # Formas
-        "roundness": "0.625rem", # 10px redondeo arquitectónico
-        "roundness_button": "0.5rem",
+        "roundness": "0px", # Líneas rectas arquitectónicas
+        "roundness_button": "9999px",
         "default_theme": "light",
-        "cta_gradient": "linear-gradient(135deg, #d97706 0%, #0f172a 100%)",
-        "vibe_name": "Craft & Build (Reformas, Interiorismo, Carpintería & Hogar)",
-        "status_badge": "🛡️ PRESUPUESTO CERRADO POR ESCRITO • GARANTÍA 2 AÑOS",
+        "cta_gradient": "linear-gradient(135deg, #1d1d1b 0%, #0f1c2e 100%)",
+        "vibe_name": "Espacio Architectural (Reformas Integrales, Cocinas, Interiorismo & Arquitectura)",
+        "status_badge": "PROYECTOS A MEDIDA • PRESUPUESTO CERRADO",
         "badges_confianza": [
-            {"icono": "📐", "titulo": "Precio Cerrado", "desc": "Presupuesto por escrito sin desviaciones sorpresa."},
-            {"icono": "🛡️", "titulo": "Garantía & Seguro RC", "desc": "Cobertura legal completa y garantía de 2 años."},
-            {"icono": "⏱️", "titulo": "Plazos Cumplidos", "desc": "Planificación rigurosa y entregas en fecha pactada."}
+            {"icono": "📐", "titulo": "Diseño & Medición", "desc": "Proyecto técnico a medida y presupuesto cerrado partida por partida."},
+            {"icono": "🛡️", "titulo": "Garantía & Llave en Mano", "desc": "Coordinación integral de gremios y garantía oficial por contrato."},
+            {"icono": "⏱️", "titulo": "Oficio & Plazos", "desc": "Dirección de obra rigurosa y entregas en la fecha acordada."}
         ]
     },
     "boulangerie_artisan": {
@@ -435,7 +435,7 @@ def sintetizar_design_system(
         tokens = dict(DESIGN_ARCHETYPES["clinical_trust"])
     elif any(k in cat for k in ["cafe", "restaurante", "bar", "tapas", "gastro", "bistro", "brunch", "pizzeria", "hamburgues"]):
         tokens = dict(DESIGN_ARCHETYPES["warm_artisan"])
-    elif any(k in cat for k in ["reforma", "obra", "construc", "carpinter", "fontaner", "electric", "pladur", "climatiz", "pintor", "albanil", "cristal", "persiana", "mueble"]):
+    elif any(k in cat for k in ["reforma", "obra", "construc", "interiorism", "arquitect", "cocina", "baño", "bano", "piscina", "pergola", "pérgola", "cerramient", "paisajism", "carpinter", "fontaner", "electric", "pladur", "climatiz", "pintor", "albanil", "cristal", "persiana", "mueble", "mobiliario", "showroom"]):
         tokens = dict(DESIGN_ARCHETYPES["craft_build"])
     elif any(k in cat for k in ["uña", "estetica", "belleza", "nail", "lash", "pestaña", "spa", "joyer", "moda"]):
         tokens = dict(DESIGN_ARCHETYPES["luxury_glow"])
