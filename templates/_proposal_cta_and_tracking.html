@@ -129,15 +129,21 @@
   <div class="il-left">
     <span class="il-dot" aria-hidden="true"></span>
     <div class="il-text">
-      <div class="il-title">{{ propuesta.titulo_barra if propuesta is defined and propuesta.titulo_barra else ('Propuesta para ' ~ (negocio.nombre or 'tu negocio')) }}</div>
-      <div class="il-sub">{{ propuesta.oferta_resumen if propuesta is defined and propuesta.oferta_resumen else 'Lista en 72 h hábiles · Dominio + mantenimiento incluido' }}</div>
+      <div class="il-title"
+           data-il-es="{{ propuesta.titulo_barra_es if propuesta is defined and propuesta.titulo_barra_es else ('Propuesta para ' ~ (negocio.nombre or 'tu negocio')) }}"
+           data-il-ca="{{ propuesta.titulo_barra_ca if propuesta is defined and propuesta.titulo_barra_ca else ('Proposta per a ' ~ (negocio.nombre or 'el teu negoci')) }}">{{ propuesta.titulo_barra if propuesta is defined and propuesta.titulo_barra else ('Propuesta para ' ~ (negocio.nombre or 'tu negocio')) }}</div>
+      <div class="il-sub"
+           data-il-es="{{ propuesta.oferta_resumen_es if propuesta is defined and propuesta.oferta_resumen_es else 'Propuesta preparada para tu negocio · Dominio + mantenimiento incluido' }}"
+           data-il-ca="{{ propuesta.oferta_resumen_ca if propuesta is defined and propuesta.oferta_resumen_ca else 'Proposta preparada per al teu negoci · Domini + manteniment inclòs' }}">{{ propuesta.oferta_resumen if propuesta is defined and propuesta.oferta_resumen else 'Propuesta preparada para tu negocio · Dominio + mantenimiento incluido' }}</div>
     </div>
   </div>
   <div class="il-actions">
     <a id="il-proposal-cta"
        href="{{ propuesta.cta_url if propuesta is defined else 'https://dga-creative.netlify.app/' }}"
        target="_blank"
-       rel="noopener noreferrer">{{ propuesta.cta_texto if propuesta is defined and propuesta.cta_texto else '¿Hablamos?' }} &rarr;</a>
+       rel="noopener noreferrer"><span class="il-cta-label"
+           data-il-es="{{ propuesta.cta_texto_es if propuesta is defined and propuesta.cta_texto_es else '¿Hablamos?' }}"
+           data-il-ca="{{ propuesta.cta_texto_ca if propuesta is defined and propuesta.cta_texto_ca else 'En parlem?' }}">{{ propuesta.cta_texto if propuesta is defined and propuesta.cta_texto else '¿Hablamos?' }}</span> &rarr;</a>
     <button id="il-proposal-close" type="button" aria-label="Cerrar barra de propuesta" title="Cerrar">&times;</button>
   </div>
 </div>
@@ -186,6 +192,25 @@
 
   syncBodyOffset();
   window.addEventListener('resize', syncBodyOffset);
+
+  function syncProposalLang(rawLang) {
+    var lang = String(rawLang || document.documentElement.getAttribute('lang') || 'es').toLowerCase().slice(0, 2);
+    var attr = lang === 'ca' ? 'data-il-ca' : 'data-il-es';
+    var nodes = bar.querySelectorAll('[' + attr + ']');
+    for (var i = 0; i < nodes.length; i++) {
+      var val = nodes[i].getAttribute(attr);
+      if (val) nodes[i].textContent = val;
+    }
+    syncBodyOffset();
+  }
+  window.__ilSyncProposalLang = syncProposalLang;
+  if (typeof MutationObserver !== 'undefined') {
+    try {
+      new MutationObserver(function () {
+        syncProposalLang(document.documentElement.getAttribute('lang'));
+      }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+    } catch (e) {}
+  }
 
   var closeBtn = document.getElementById('il-proposal-close');
   if (closeBtn) {

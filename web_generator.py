@@ -945,7 +945,7 @@ DENTAL_I18N: Dict[str, Dict[str, str]] = {
         "modal_confirm_wa": "Confirmar cita por WhatsApp",
         "modal_edit": "( Editar datos )",
         "bar_title_tpl": "Propuesta para {nombre}, contacta por WhatsApp y hablamos",
-        "bar_offer": "Lista en 72 h hábiles · Dominio + mantenimiento incluido",
+        "bar_offer": "Propuesta preparada para tu negocio · Dominio + mantenimiento incluido",
         "bar_cta": "¿Hablamos?",
     },
     "ca": {
@@ -1021,7 +1021,7 @@ DENTAL_I18N: Dict[str, Dict[str, str]] = {
         "modal_confirm_wa": "Confirmar cita per WhatsApp",
         "modal_edit": "( Editar dades )",
         "bar_title_tpl": "Proposta per a {nombre}, contacta per WhatsApp i en parlem",
-        "bar_offer": "Llista en 72 h hàbils · Domini + manteniment inclòs",
+        "bar_offer": "Proposta preparada per al teu negoci · Domini + manteniment inclòs",
         "bar_cta": "En parlem?",
     },
 }
@@ -2034,14 +2034,41 @@ def generar_web_comercio(
     idioma_demo = _resolver_idioma(enr)
     i18n_ctx = dict(DENTAL_I18N.get(idioma_demo, DENTAL_I18N["es"]))
 
-    raw_env_offer = os.getenv("PROPOSAL_OFFER_TAG", "").strip()
-    if raw_env_offer and "48h" not in raw_env_offer.lower() and "48 h" not in raw_env_offer.lower() and idioma_demo == "es":
-        oferta_resumen = raw_env_offer
-    else:
-        oferta_resumen = i18n_ctx["bar_offer"]
+    default_offer_es = DENTAL_I18N["es"]["bar_offer"]
+    default_offer_ca = DENTAL_I18N["ca"]["bar_offer"]
 
-    titulo_barra = i18n_ctx["bar_title_tpl"].format(nombre=nombre)
-    cta_texto_barra = i18n_ctx["bar_cta"]
+    raw_env_offer = os.getenv("PROPOSAL_OFFER_TAG", "").strip()
+    env_has_legacy_deadline = bool(
+        re.search(r"\b(48|72)\s*(h\b|horas?\b|hores?\b)", raw_env_offer, re.IGNORECASE)
+    )
+    if raw_env_offer and not env_has_legacy_deadline:
+        base_offer_es = raw_env_offer
+    else:
+        base_offer_es = default_offer_es
+    base_offer_ca = default_offer_ca
+
+    raw_banner_texto = enr.get("banner_texto")
+    if isinstance(raw_banner_texto, dict):
+        oferta_resumen_es = str(raw_banner_texto.get("es") or "").strip() or base_offer_es
+        oferta_resumen_ca = str(raw_banner_texto.get("ca") or "").strip() or base_offer_ca
+        oferta_resumen = oferta_resumen_ca if idioma_demo == "ca" else oferta_resumen_es
+    elif isinstance(raw_banner_texto, str) and raw_banner_texto.strip():
+        custom_banner = raw_banner_texto.strip()
+        oferta_resumen = custom_banner
+        oferta_resumen_es = custom_banner
+        oferta_resumen_ca = custom_banner
+    else:
+        oferta_resumen_es = base_offer_es
+        oferta_resumen_ca = base_offer_ca
+        oferta_resumen = oferta_resumen_ca if idioma_demo == "ca" else oferta_resumen_es
+
+    titulo_barra_es = DENTAL_I18N["es"]["bar_title_tpl"].format(nombre=nombre)
+    titulo_barra_ca = DENTAL_I18N["ca"]["bar_title_tpl"].format(nombre=nombre)
+    titulo_barra = titulo_barra_ca if idioma_demo == "ca" else titulo_barra_es
+
+    cta_texto_es = DENTAL_I18N["es"]["bar_cta"]
+    cta_texto_ca = DENTAL_I18N["ca"]["bar_cta"]
+    cta_texto_barra = cta_texto_ca if idioma_demo == "ca" else cta_texto_es
 
     # Preparar datos para la plantilla Jinja2 según el arquetipo oficial de Stitch
     template_name = design_tokens.get("template_file", "stitch_luxury_glow.html")
@@ -2082,8 +2109,14 @@ def generar_web_comercio(
             "slug": slug,
             "cta_url": cta_url,
             "oferta_resumen": oferta_resumen,
+            "oferta_resumen_es": oferta_resumen_es,
+            "oferta_resumen_ca": oferta_resumen_ca,
             "titulo_barra": titulo_barra,
+            "titulo_barra_es": titulo_barra_es,
+            "titulo_barra_ca": titulo_barra_ca,
             "cta_texto": cta_texto_barra,
+            "cta_texto_es": cta_texto_es,
+            "cta_texto_ca": cta_texto_ca,
         },
     )
 

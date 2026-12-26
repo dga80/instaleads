@@ -750,6 +750,7 @@ def create_agent_router(
                             "cta_titular": {"type": "string"},
                             "cta_subtitulo": {"type": "string"},
                             "tagline_footer": {"type": "string"},
+                            "banner_texto": {"type": "string", "description": "Texto opcional para el subtítulo del banner comercial (por defecto sin plazo ni precio; también acepta objeto {es, ca})."},
                             "servicios": {"type": "array", "items": {"type": "object"}, "description": "Lista de tratamientos: [{nombre, nombre_normal, nombre_cursiva, descripcion, imagen}]"},
                             "equipo": {"type": "array", "items": {"type": "object"}, "description": "Lista de profesionales: [{nombre, cargo, descripcion, foto, titulo?, especialidades?}]. Si falta foto o falla descarga se muestra avatar de iniciales (nunca foto de stock)."},
                             "testimonios": {"type": "array", "items": {"type": "object"}, "description": "Lista de reseñas: [{nombre, tratamiento, puntuacion, texto, avatar}]"},

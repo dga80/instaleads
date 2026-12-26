@@ -144,8 +144,29 @@ def run_qa():
             else:
                 print("  ✓ #subnav-header tiene 'overflow-visible' para permitir la apertura de dropdowns")
 
-    # 5. VERIFICACIÓN DE ARCHIVOS JSON DE DATOS
-    print("\n[TEST 5] Verificando integridad de data/leads.json y data/campaigns.json...")
+    # 5. VERIFICACIÓN DE BANNER COMERCIAL SIN PLAZOS (ES / CA) Y CONFIGURABLE
+    print("\n[TEST 5] Verificando banner comercial sin plazos (72h/48h) e i18n CA/ES...")
+    deadline_banner_re = re.compile(r"(72\s*h|72\s*hor|48\s*h|48\s*hor|lista\s+en\s+\d+|llista\s+en\s+\d+)", re.IGNORECASE)
+    for tmpl_name in ALL_TEMPLATES:
+        t = env.get_template(tmpl_name)
+        rendered_def = t.render(negocio={"nombre": "Test Biz", "ciudad": "Sabadell"}, ig={}, design={}, web={})
+        bar_match = re.search(r'<div id="il-proposal-bar"[\s\S]*?</button>\s*</div>\s*</div>', rendered_def)
+        if not bar_match:
+            errors.append(f"{tmpl_name}: No contiene #il-proposal-bar")
+            continue
+        bar_html = bar_match.group(0)
+        if deadline_banner_re.search(bar_html):
+            errors.append(f"{tmpl_name}: #il-proposal-bar aún menciona un plazo: {bar_html[:200]}")
+        if "Propuesta preparada para tu negocio · Dominio + mantenimiento incluido" not in bar_html:
+            errors.append(f"{tmpl_name}: Falta texto por defecto ES en #il-proposal-bar")
+        if "Proposta preparada per al teu negoci · Domini + manteniment inclòs" not in bar_html:
+            errors.append(f"{tmpl_name}: Falta texto por defecto CA (data-il-ca) en #il-proposal-bar")
+        if "¿Hablamos?" not in bar_html or "En parlem?" not in bar_html:
+            errors.append(f"{tmpl_name}: Faltan etiquetas CTA '¿Hablamos?' / 'En parlem?' en #il-proposal-bar")
+    print(f"  ✓ Las {len(ALL_TEMPLATES)} plantillas renderizan banner sin plazos y con soporte CA/ES")
+
+    # 6. VERIFICACIÓN DE ARCHIVOS JSON DE DATOS
+    print("\n[TEST 6] Verificando integridad de data/leads.json y data/campaigns.json...")
     leads_file = BASE_DIR / "data" / "leads.json"
     camps_file = BASE_DIR / "data" / "campaigns.json"
     try:
