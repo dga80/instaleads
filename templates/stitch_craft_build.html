@@ -82,7 +82,12 @@
   'mq_3': 'LLAVE EN MANO',
   'mq_4': 'GARANTÍA OFICIAL',
   'mq_5': 'MATERIALES CERTIFICADOS',
-  'mq_6': 'PLAZOS POR CONTRATO'
+  'mq_6': 'PLAZOS POR CONTRATO',
+  'aria_open_menu': 'Abrir menú',
+  'aria_close_menu': 'Cerrar menú',
+  'aria_motion_pause': 'Pausar o reanudar movimiento',
+  'aria_close': 'Cerrar',
+  'alt_zoomed': 'Proyecto ampliado'
 } %}
 
 {% set UI_CA = {
@@ -159,9 +164,57 @@
   'mq_3': 'CLAU EN MÀ',
   'mq_4': 'GARANTIA OFICIAL',
   'mq_5': 'MATERIALS CERTIFICATS',
-  'mq_6': 'TERMINIS PER CONTRACTE'
+  'mq_6': 'TERMINIS PER CONTRACTE',
+  'aria_open_menu': 'Obrir menú',
+  'aria_close_menu': 'Tancar menú',
+  'aria_motion_pause': 'Pausar o reprendre el moviment',
+  'aria_close': 'Tancar',
+  'alt_zoomed': 'Projecte ampliat'
 } %}
 {% set ui = UI_CA if lang_code == 'ca' else UI_ES %}
+
+{# ==================== NORMALIZACIÓN BILINGÜE CA / ES ==================== #}
+{% set CAT_ES_TO_CA = {
+  'reformas integrales': 'Reformes Integrals',
+  'reformas e interiorismo': 'Reformes i Interiorisme',
+  'reformas': 'Reformes',
+  'cocinas y baños': 'Cuines i Banys',
+  'cocinas de diseño': 'Cuines de Disseny',
+  'interiorismo': 'Interiorisme',
+  'interiorismo y baños': 'Interiorisme i Banys',
+  'construcción': 'Construcció',
+  'arquitectura': 'Arquitectura',
+  'carpintería': 'Fusteria'
+} %}
+{% set CAT_CA_TO_ES = {
+  'reformes integrals': 'Reformas Integrales',
+  'reformes i interiorisme': 'Reformas e Interiorismo',
+  'reformes': 'Reformas',
+  'cuines i banys': 'Cocinas y Baños',
+  'cuines de disseny': 'Cocinas de Diseño',
+  'interiorisme': 'Interiorismo',
+  'interiorisme i banys': 'Interiorismo y Baños',
+  'construcció': 'Construcción',
+  'arquitectura': 'Arquitectura',
+  'fusteria': 'Carpintería'
+} %}
+{% set raw_cat_ca = (web.categoria_clean_ca if web and web.categoria_clean_ca else (negocio.categoria_ca if negocio and negocio.categoria_ca else '')) %}
+{% set raw_cat_es = (web.categoria_clean_es if web and web.categoria_clean_es else (negocio.categoria_es if negocio and negocio.categoria_es else '')) %}
+{% set biz_cat_ca = raw_cat_ca or CAT_ES_TO_CA.get(biz_cat|lower, biz_cat if lang_code == 'ca' else 'Reformes i Interiorisme') %}
+{% set biz_cat_es = raw_cat_es or CAT_CA_TO_ES.get(biz_cat|lower, biz_cat if lang_code == 'es' else 'Reformas e Interiorismo') %}
+{% set biz_cat_active = biz_cat_ca if lang_code == 'ca' else biz_cat_es %}
+
+{% set default_hero_title_ca = 'Dissenyant <em class="italic font-normal">espais</em> que parlen de tu a ' ~ biz_city %}
+{% set default_hero_title_es = 'Diseñando <em class="italic font-normal">espacios</em> que hablan de ti en ' ~ biz_city %}
+{% set hero_title_ca = (web.titular_ca if web and web.titular_ca else (web.titular if web and web.titular and lang_code == 'ca' else default_hero_title_ca)) %}
+{% set hero_title_es = (web.titular_es if web and web.titular_es else (web.titular if web and web.titular and lang_code == 'es' else default_hero_title_es)) %}
+{% set hero_title_active = hero_title_ca if lang_code == 'ca' else hero_title_es %}
+
+{% set default_hero_sub_ca = 'Projectes de ' ~ (biz_cat_ca|lower) ~ ' a mida, pressupost tancat per escrit i execució clau en mà.' %}
+{% set default_hero_sub_es = 'Proyectos de ' ~ (biz_cat_es|lower) ~ ' a medida, presupuesto cerrado por escrito y ejecución llave en mano.' %}
+{% set hero_sub_ca = (web.subtitulo_ca if web and web.subtitulo_ca else (web.subtitulo if web and web.subtitulo and lang_code == 'ca' else default_hero_sub_ca)) %}
+{% set hero_sub_es = (web.subtitulo_es if web and web.subtitulo_es else (web.subtitulo if web and web.subtitulo and lang_code == 'es' else default_hero_sub_es)) %}
+{% set hero_sub_active = hero_sub_ca if lang_code == 'ca' else hero_sub_es %}
 
 {# ==================== RECOPILACIÓN ESTRICTA DE FOTOS REALES DEL NEGOCIO ==================== #}
 {# Prioridad: 1) web.galeria (inyectada en contenido_enriquecido) -> 2) ig.posts reales (nunca curated_fallback corporativo) #}
@@ -172,9 +225,11 @@
   {% for g in web.galeria %}
     {% set g_url = (g.url if g is mapping and g.url else (g.imagen if g is mapping and g.imagen else (g if g is string else ''))) %}
     {% set g_cap = (g.caption if g is mapping and g.caption else (g.titulo if g is mapping and g.titulo else '')) %}
+    {% set g_cap_ca = (g.caption_ca if g is mapping and g.caption_ca else '') %}
+    {% set g_cap_es = (g.caption_es if g is mapping and g.caption_es else '') %}
     {% if g_url and g_url not in seen_urls %}
       {% set _ = seen_urls.append(g_url) %}
-      {% set _ = business_gallery.append({'url': g_url, 'caption': g_cap}) %}
+      {% set _ = business_gallery.append({'url': g_url, 'caption': g_cap, 'caption_ca': g_cap_ca, 'caption_es': g_cap_es}) %}
     {% endif %}
   {% endfor %}
 {% endif %}
@@ -186,7 +241,7 @@
     {% set p_cap = (p.caption if p is mapping and p.caption else '') %}
     {% if p_url and p_url not in seen_urls %}
       {% set _ = seen_urls.append(p_url) %}
-      {% set _ = business_gallery.append({'url': p_url, 'caption': p_cap}) %}
+      {% set _ = business_gallery.append({'url': p_url, 'caption': p_cap, 'caption_ca': '', 'caption_es': ''}) %}
     {% endif %}
   {% endfor %}
 {% endif %}
@@ -248,7 +303,51 @@
   {'nombre': 'Cuines de Disseny', 'descripcion': 'Espais funcionals i atemporals fabricats amb materials d’alta durabilitat.', 'precio_o_duracion': 'Disseny 3D inclòs'},
   {'nombre': 'Interiorisme i Banys', 'descripcion': 'Distribució, il·luminació i acabats nobles pensats al mil·límetre per a la teva llar.', 'precio_o_duracion': 'Pressupost tancat'}
 ] %}
-{% set services_list = raw_services if raw_services|length > 0 else (default_services_ca if lang_code == 'ca' else default_services_es) %}
+{% set services_list = [] %}
+{% if raw_services|length > 0 %}
+  {% for s in raw_services %}
+    {% set fb_ca = default_services_ca[loop.index0 % default_services_ca|length] %}
+    {% set fb_es = default_services_es[loop.index0 % default_services_es|length] %}
+    {% set s_nom_raw = (s.nombre if s is mapping and s.nombre else '') %}
+    {% set s_desc_raw = (s.descripcion if s is mapping and s.descripcion else '') %}
+    {% set s_tag_raw = (s.precio_o_duracion if s is mapping and s.precio_o_duracion else '') %}
+    {% set s_nom_ca = (s.nombre_ca if s is mapping and s.nombre_ca else (CAT_ES_TO_CA.get(s_nom_raw|lower) or (s_nom_raw if lang_code == 'ca' else fb_ca.nombre))) %}
+    {% set s_nom_es = (s.nombre_es if s is mapping and s.nombre_es else (CAT_CA_TO_ES.get(s_nom_raw|lower) or (s_nom_raw if lang_code == 'es' else fb_es.nombre))) %}
+    {% set s_desc_ca = (s.descripcion_ca if s is mapping and s.descripcion_ca else (s_desc_raw if lang_code == 'ca' else fb_ca.descripcion)) %}
+    {% set s_desc_es = (s.descripcion_es if s is mapping and s.descripcion_es else (s_desc_raw if lang_code == 'es' else fb_es.descripcion)) %}
+    {% set s_tag_ca = (s.precio_o_duracion_ca if s is mapping and s.precio_o_duracion_ca else (s_tag_raw if lang_code == 'ca' else UI_CA.card_default_tag)) %}
+    {% set s_tag_es = (s.precio_o_duracion_es if s is mapping and s.precio_o_duracion_es else (s_tag_raw if lang_code == 'es' else UI_ES.card_default_tag)) %}
+    {% set _ = services_list.append({
+      'nombre': s_nom_ca if lang_code == 'ca' else s_nom_es,
+      'nombre_ca': s_nom_ca,
+      'nombre_es': s_nom_es,
+      'descripcion': s_desc_ca if lang_code == 'ca' else s_desc_es,
+      'descripcion_ca': s_desc_ca,
+      'descripcion_es': s_desc_es,
+      'precio_o_duracion': s_tag_ca if lang_code == 'ca' else s_tag_es,
+      'precio_o_duracion_ca': s_tag_ca,
+      'precio_o_duracion_es': s_tag_es,
+      'imagen': (s.imagen if s is mapping and s.imagen else '')
+    }) %}
+  {% endfor %}
+{% else %}
+  {% for i in range(default_services_ca|length) %}
+    {% set s_ca = default_services_ca[i] %}
+    {% set s_es = default_services_es[i] %}
+    {% set _ = services_list.append({
+      'nombre': s_ca.nombre if lang_code == 'ca' else s_es.nombre,
+      'nombre_ca': s_ca.nombre,
+      'nombre_es': s_es.nombre,
+      'descripcion': s_ca.descripcion if lang_code == 'ca' else s_es.descripcion,
+      'descripcion_ca': s_ca.descripcion,
+      'descripcion_es': s_es.descripcion,
+      'precio_o_duracion': s_ca.precio_o_duracion if lang_code == 'ca' else s_es.precio_o_duracion,
+      'precio_o_duracion_ca': s_ca.precio_o_duracion,
+      'precio_o_duracion_es': s_es.precio_o_duracion,
+      'imagen': ''
+    }) %}
+  {% endfor %}
+{% endif %}
 {% set svc_count = services_list|length %}
 {# Parrilla uniforme: si hay 4 servicios -> 2x2 en Sección 2 (sin 4ª tarjeta suelta) #}
 {% set primary_services = services_list[:4] if svc_count == 4 else services_list[:3] %}
@@ -270,13 +369,13 @@
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
-  <title>{{ biz_name }} | {{ biz_cat }} — {{ biz_city }}</title>
-  <meta name="description" content="{{ (web.subtitulo if web and web.subtitulo else (biz_name ~ ' · ' ~ biz_cat ~ ' · ' ~ biz_city)) }}"/>
+  <title>{{ biz_name }} | {{ biz_cat_active }} — {{ biz_city }}</title>
+  <meta name="description" content="{{ hero_sub_active }}"/>
 
   <meta name="robots" content="noindex, nofollow"/>
   <meta property="og:type" content="website"/>
-  <meta property="og:title" content="{{ biz_name }} | {{ biz_cat }} — {{ biz_city }}"/>
-  <meta property="og:description" content="{{ (web.subtitulo if web and web.subtitulo else (biz_name ~ ' · ' ~ biz_cat ~ ' · ' ~ biz_city)) }}"/>
+  <meta property="og:title" content="{{ biz_name }} | {{ biz_cat_active }} — {{ biz_city }}"/>
+  <meta property="og:description" content="{{ hero_sub_active }}"/>
   {% if negocio and negocio.demo_public_url %}<meta property="og:url" content="{{ negocio.demo_public_url }}"/>{% endif %}
   {% if negocio and negocio.og_image_url %}<meta property="og:image" content="{{ negocio.og_image_url }}"/>{% endif %}
 
@@ -399,25 +498,41 @@
       transform-origin: left;
     }
 
-    /* Ken Burns Hero Slideshow */
+    /* Ken Burns Hero Slideshow (fundido apilado sin salto de escala) */
     .hero-kb-slide {
       position: absolute;
       inset: 0;
+      z-index: 0;
       opacity: 0;
-      transform: scale(1.06);
-      transition: opacity 1.8s ease-in-out;
+      transform-origin: center center;
+      transform: scale(1.05) translate3d(0, 0, 0);
+      transition: none;
       will-change: opacity, transform;
+      pointer-events: none;
+    }
+    .hero-kb-slide.is-leaving {
+      z-index: 1;
+      opacity: 1;
+      transition: none;
     }
     .hero-kb-slide.is-active {
+      z-index: 2;
       opacity: 1;
-      animation: espacioKenBurns 9s ease-out forwards;
+    }
+    .hero-kb-slide.is-entering {
+      z-index: 2;
+      opacity: 1;
+      transition: opacity 1.1s ease-in-out;
+    }
+    .hero-kb-slide.is-kb-running {
+      animation: espacioKenBurns 8.5s linear forwards;
     }
     .hero-kb-slide.is-paused {
       animation-play-state: paused;
     }
     @keyframes espacioKenBurns {
-      0% { transform: scale(1.09) translate3d(0%, 0%, 0); }
-      100% { transform: scale(1.0) translate3d(-1.4%, -0.8%, 0); }
+      0% { transform: scale(1.05) translate3d(0%, 0%, 0); }
+      100% { transform: scale(1.11) translate3d(0%, -0.5%, 0); }
     }
 
     /* Tarjetas Verticales Grandes */
@@ -503,8 +618,13 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .hero-kb-slide.is-active { animation: none; transform: scale(1); }
-      .marquee-track { animation: none; }
+      .hero-kb-slide,
+      .hero-kb-slide.is-kb-running {
+        animation: none !important;
+        transform: scale(1) !important;
+        transition: none !important;
+      }
+      .marquee-track { animation: none !important; }
     }
   </style>
 
@@ -579,7 +699,7 @@
       </a>
 
       <!-- Hamburguesa Minimalista -->
-      <button id="mobile-menu-btn" type="button" class="lg:hidden p-2 -mr-2 flex flex-col justify-center gap-1.5 w-10 h-10" aria-label="Abrir menú">
+      <button id="mobile-menu-btn" type="button" class="lg:hidden p-2 -mr-2 flex flex-col justify-center gap-1.5 w-10 h-10" aria-label="{{ ui.aria_open_menu }}" data-i18n-aria="aria_open_menu">
         <span class="block w-6 h-[1.5px] bg-current"></span>
         <span class="block w-6 h-[1.5px] bg-current"></span>
         <span class="block w-4 h-[1.5px] bg-current ml-auto"></span>
@@ -599,7 +719,7 @@
         <span class="opacity-40">/</span>
         <button type="button" class="lang-btn {% if lang_code == 'es' %}is-active{% endif %}" data-set-lang="es">ES</button>
       </div>
-      <button id="close-menu-btn" type="button" class="p-2 text-white/80 hover:text-white" aria-label="Cerrar menú">
+      <button id="close-menu-btn" type="button" class="p-2 text-white/80 hover:text-white" aria-label="{{ ui.aria_close_menu }}" data-i18n-aria="aria_close_menu">
         <span class="material-symbols-outlined text-2xl">close</span>
       </button>
     </div>
@@ -628,7 +748,7 @@
 </div>
 
 <!-- ==================== PASTILLA FLOTANTE "PIDE UNA CITA" (DESKTOP) ==================== -->
-<a id="pideCitaBubble" href="#contacto" class="hidden md:inline-flex fixed right-7 z-40 items-center gap-3 px-5 py-3.5 bg-espacio-navy text-white shadow-xl border border-white/15 hover:bg-espacio-ink" aria-label="{{ ui.cta_appointment }}">
+<a id="pideCitaBubble" href="#contacto" class="hidden md:inline-flex fixed right-7 z-40 items-center gap-3 px-5 py-3.5 bg-espacio-navy text-white shadow-xl border border-white/15 hover:bg-espacio-ink" aria-label="{{ ui.cta_appointment }}" data-i18n-aria="cta_appointment">
   <svg class="w-4 h-4 stroke-current fill-none shrink-0" viewBox="0 0 24 24" stroke-width="1.6">
     <rect x="3" y="5" width="18" height="16" rx="1"></rect>
     <line x1="8" y1="2" x2="8" y2="7"></line>
@@ -654,7 +774,7 @@
         </video>
         <div id="hero-kb-fallback" class="hidden absolute inset-0">
           {% for slide_url in hero_slides %}
-          <div class="hero-kb-slide {% if loop.first %}is-active{% endif %}">
+          <div class="hero-kb-slide {% if loop.first %}is-active is-kb-running{% endif %}">
             <img src="{{ slide_url }}" alt="{{ biz_name }}" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='{{ safe_fallback_img }}'"/>
           </div>
           {% endfor %}
@@ -662,7 +782,7 @@
       {% else %}
         <div id="hero-kb-container" class="absolute inset-0">
           {% for slide_url in hero_slides %}
-          <div class="hero-kb-slide {% if loop.first %}is-active{% endif %}">
+          <div class="hero-kb-slide {% if loop.first %}is-active is-kb-running{% endif %}">
             <img src="{{ slide_url }}" alt="{{ biz_name }} — {{ loop.index }}" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='{{ safe_fallback_img }}'"/>
           </div>
           {% endfor %}
@@ -677,27 +797,15 @@
 
     <div class="relative z-10 max-w-[1160px] mx-auto px-5 sm:px-8 lg:px-12 text-center py-14 sm:py-20">
       <p class="text-[11px] sm:text-xs uppercase tracking-[0.26em] text-white/80 mb-6 font-medium">
-        {{ biz_cat }} &nbsp;·&nbsp; {{ biz_city }}
+        <span data-lang-ca="{{ biz_cat_ca }}" data-lang-es="{{ biz_cat_es }}">{{ biz_cat_active }}</span> &nbsp;·&nbsp; {{ biz_city }}
       </p>
 
-      <h1 class="text-4xl sm:text-5xl md:text-6xl lg:text-[4.5rem] font-light tracking-[-0.025em] leading-[1.08] text-white max-w-4xl mx-auto">
-        {% if web and web.titular %}
-          {{ web.titular }}
-        {% elif lang_code == 'ca' %}
-          Dissenyant <em class="italic font-normal">espais</em> que parlen de tu a {{ biz_city }}
-        {% else %}
-          Diseñando <em class="italic font-normal">espacios</em> que hablan de ti en {{ biz_city }}
-        {% endif %}
+      <h1 class="text-4xl sm:text-5xl md:text-6xl lg:text-[4.5rem] font-light tracking-[-0.025em] leading-[1.08] text-white max-w-4xl mx-auto" data-lang-html-ca="{{ hero_title_ca|e }}" data-lang-html-es="{{ hero_title_es|e }}">
+        {{ hero_title_active|safe }}
       </h1>
 
-      <p class="mt-6 text-sm sm:text-base md:text-lg text-white/80 font-light max-w-2xl mx-auto leading-relaxed">
-        {% if web and web.subtitulo %}
-          {{ web.subtitulo }}
-        {% elif lang_code == 'ca' %}
-          Projectes de {{ biz_cat|lower }} a mida, pressupost tancat per escrit i execució clau en mà.
-        {% else %}
-          Proyectos de {{ biz_cat|lower }} a medida, presupuesto cerrado por escrito y ejecución llave en mano.
-        {% endif %}
+      <p class="mt-6 text-sm sm:text-base md:text-lg text-white/80 font-light max-w-2xl mx-auto leading-relaxed" data-lang-ca="{{ hero_sub_ca }}" data-lang-es="{{ hero_sub_es }}">
+        {{ hero_sub_active }}
       </p>
 
       <div class="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
@@ -727,7 +835,7 @@
           {% endfor %}
         </div>
         {% endif %}
-        <button id="hero-motion-toggle" type="button" class="w-8 h-8 border border-white/30 hover:border-white flex items-center justify-center text-white/80 hover:text-white transition-colors" aria-label="Pausar o reanudar movimiento">
+        <button id="hero-motion-toggle" type="button" class="w-8 h-8 border border-white/30 hover:border-white flex items-center justify-center text-white/80 hover:text-white transition-colors" aria-label="{{ ui.aria_motion_pause }}" data-i18n-aria="aria_motion_pause">
           <span id="hero-motion-icon" class="material-symbols-outlined text-base">pause</span>
         </button>
       </div>
@@ -762,7 +870,7 @@
           <div class="min-w-0">
             <p class="text-[10px] font-semibold uppercase tracking-[0.2em] text-espacio-muted mb-1.5" data-i18n="hl_2_tag">{{ ui.hl_2_tag }}</p>
             <h3 class="text-sm sm:text-[15px] font-normal text-espacio-ink leading-snug group-hover:text-espacio-navy transition-colors">
-              {{ services_list[0].nombre }} <em class="italic text-espacio-muted">— {{ biz_city }}</em>
+              <span data-lang-ca="{{ services_list[0].nombre_ca }}" data-lang-es="{{ services_list[0].nombre_es }}">{{ services_list[0].nombre }}</span> <em class="italic text-espacio-muted">— {{ biz_city }}</em>
             </h3>
           </div>
         </a>
@@ -799,19 +907,19 @@
       <div class="grid {{ grid_cols_primary }} gap-5 lg:gap-7">
         {% for s in primary_services %}
         {% set card_img = (s.imagen if s.imagen else (business_gallery[loop.index0].url if business_gallery|length > loop.index0 else arch_fallback[loop.index0 % arch_fallback|length])) %}
-        <a href="#contacto" onclick="selectProjectType('{{ s.nombre|e }}')" class="banner-card group relative block {% if primary_services|length == 4 %}h-[380px] sm:h-[440px] lg:h-[480px]{% else %}h-[430px] sm:h-[520px] lg:h-[600px]{% endif %} overflow-hidden bg-espacio-navy">
+        <a href="#contacto" onclick="selectProjectTypeByIndex({{ loop.index0 }})" class="banner-card group relative block {% if primary_services|length == 4 %}h-[380px] sm:h-[440px] lg:h-[480px]{% else %}h-[430px] sm:h-[520px] lg:h-[600px]{% endif %} overflow-hidden bg-espacio-navy">
           <img src="{{ card_img }}" alt="{{ s.nombre }}" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='{{ safe_fallback_img }}'"/>
           <div class="absolute inset-0 bg-espacio-navy/35 group-hover:bg-espacio-navy/45 transition-colors duration-500"></div>
           <div class="absolute inset-0 bg-gradient-to-t from-espacio-navy/75 via-transparent to-espacio-navy/20"></div>
 
           <div class="absolute inset-0 p-7 sm:p-9 flex flex-col items-center justify-center text-center text-white">
             <span class="text-[10px] uppercase tracking-[0.24em] text-white/75 mb-3">
-              0{{ loop.index }} &nbsp;/&nbsp; {{ s.precio_o_duracion or ui.card_default_tag }}
+              0{{ loop.index }} &nbsp;/&nbsp; <span data-lang-ca="{{ s.precio_o_duracion_ca }}" data-lang-es="{{ s.precio_o_duracion_es }}">{{ s.precio_o_duracion or ui.card_default_tag }}</span>
             </span>
-            <h2 class="text-2xl sm:text-3xl lg:text-[2.45rem] font-normal uppercase tracking-[0.04em] leading-tight">
+            <h2 class="text-2xl sm:text-3xl lg:text-[2.45rem] font-normal uppercase tracking-[0.04em] leading-tight" data-lang-ca="{{ s.nombre_ca }}" data-lang-es="{{ s.nombre_es }}">
               {{ s.nombre }}
             </h2>
-            <p class="mt-4 text-xs sm:text-sm text-white/85 font-light max-w-sm leading-relaxed">
+            <p class="mt-4 text-xs sm:text-sm text-white/85 font-light max-w-sm leading-relaxed" data-lang-ca="{{ s.descripcion_ca }}" data-lang-es="{{ s.descripcion_es }}">
               {{ s.descripcion }}
             </p>
             <span class="mt-6 text-[11px] uppercase tracking-[0.2em] border-b border-white/60 pb-1 group-hover:border-white transition-colors" data-i18n="card_more">
@@ -842,14 +950,12 @@
         </h2>
 
         {% set bio_text = (web.sobre_nosotros if web and web.sobre_nosotros else (ig.biografia if is_real_ig and ig.biografia else (wi.descripcion if wi and wi.descripcion else ''))) %}
-        <p class="mt-9 text-sm sm:text-base text-espacio-muted font-light max-w-2xl mx-auto leading-relaxed">
-          {% if bio_text %}
-            {{ bio_text }}
-          {% elif lang_code == 'ca' %}
-            A {{ biz_name }} unim tècnica, materials seleccionats i planificació rigorosa per executar projectes de {{ biz_cat|lower }} a {{ biz_city }} amb total tranquil·litat.
-          {% else %}
-            En {{ biz_name }} unimos técnica, materiales seleccionados y planificación rigurosa para ejecutar proyectos de {{ biz_cat|lower }} en {{ biz_city }} con total tranquilidad.
-          {% endif %}
+        {% set default_bio_ca = 'A ' ~ biz_name ~ ' unim tècnica, materials seleccionats i planificació rigorosa per executar projectes de ' ~ (biz_cat_ca|lower) ~ ' a ' ~ biz_city ~ ' amb total tranquil·litat.' %}
+        {% set default_bio_es = 'En ' ~ biz_name ~ ' unimos técnica, materiales seleccionados y planificación rigurosa para ejecutar proyectos de ' ~ (biz_cat_es|lower) ~ ' en ' ~ biz_city ~ ' con total tranquilidad.' %}
+        {% set bio_ca = (web.sobre_nosotros_ca if web and web.sobre_nosotros_ca else (bio_text if bio_text and lang_code == 'ca' else default_bio_ca)) %}
+        {% set bio_es = (web.sobre_nosotros_es if web and web.sobre_nosotros_es else (bio_text if bio_text and lang_code == 'es' else default_bio_es)) %}
+        <p class="mt-9 text-sm sm:text-base text-espacio-muted font-light max-w-2xl mx-auto leading-relaxed" data-lang-ca="{{ bio_ca }}" data-lang-es="{{ bio_es }}">
+          {{ bio_ca if lang_code == 'ca' else bio_es }}
         </p>
 
         <div class="mt-10">
@@ -871,19 +977,19 @@
         {% for s in secondary_services %}
         {% set idx_photo = loop.index0 + 3 %}
         {% set card_img_2 = (s.imagen if s.imagen else (business_gallery[idx_photo].url if business_gallery|length > idx_photo else arch_fallback[idx_photo % arch_fallback|length])) %}
-        <a href="#contacto" onclick="selectProjectType('{{ s.nombre|e }}')" class="banner-card group relative block h-[400px] sm:h-[480px] lg:h-[540px] overflow-hidden bg-espacio-navy">
+        <a href="#contacto" onclick="selectProjectTypeByIndex({{ loop.index0 + 3 }})" class="banner-card group relative block h-[400px] sm:h-[480px] lg:h-[540px] overflow-hidden bg-espacio-navy">
           <img src="{{ card_img_2 }}" alt="{{ s.nombre }}" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='{{ safe_fallback_img }}'"/>
           <div class="absolute inset-0 bg-espacio-navy/35 group-hover:bg-espacio-navy/45 transition-colors duration-500"></div>
           <div class="absolute inset-0 bg-gradient-to-t from-espacio-navy/75 via-transparent to-espacio-navy/20"></div>
 
           <div class="absolute inset-0 p-7 sm:p-9 flex flex-col items-center justify-center text-center text-white">
             <span class="text-[10px] uppercase tracking-[0.24em] text-white/75 mb-3">
-              0{{ loop.index + 3 }} &nbsp;/&nbsp; {{ s.precio_o_duracion or ui.card_default_tag }}
+              0{{ loop.index + 3 }} &nbsp;/&nbsp; <span data-lang-ca="{{ s.precio_o_duracion_ca }}" data-lang-es="{{ s.precio_o_duracion_es }}">{{ s.precio_o_duracion or ui.card_default_tag }}</span>
             </span>
-            <h2 class="text-2xl sm:text-3xl lg:text-4xl font-normal uppercase tracking-[0.04em] leading-tight">
+            <h2 class="text-2xl sm:text-3xl lg:text-4xl font-normal uppercase tracking-[0.04em] leading-tight" data-lang-ca="{{ s.nombre_ca }}" data-lang-es="{{ s.nombre_es }}">
               {{ s.nombre }}
             </h2>
-            <p class="mt-3 text-xs sm:text-sm text-white/85 font-light max-w-xs leading-relaxed">
+            <p class="mt-3 text-xs sm:text-sm text-white/85 font-light max-w-xs leading-relaxed" data-lang-ca="{{ s.descripcion_ca }}" data-lang-es="{{ s.descripcion_es }}">
               {{ s.descripcion }}
             </p>
           </div>
@@ -919,7 +1025,12 @@
 
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7 lg:gap-9 items-start">
         {% for g_item in business_gallery[:6] %}
-        {% set clean_cap = g_item.caption.split('\n')[0][:95] if g_item.caption else (biz_cat ~ ' · ' ~ biz_city) %}
+        {% set raw_cap = g_item.caption.split('\n')[0]|trim if g_item.caption else '' %}
+        {% set fb_cap_ca = biz_cat_ca ~ ' · ' ~ biz_city %}
+        {% set fb_cap_es = biz_cat_es ~ ' · ' ~ biz_city %}
+        {% set cap_ca = g_item.caption_ca or (raw_cap if raw_cap else fb_cap_ca) %}
+        {% set cap_es = g_item.caption_es or (raw_cap if raw_cap else fb_cap_es) %}
+        {% set clean_cap = cap_ca if lang_code == 'ca' else cap_es %}
         <article class="group cursor-pointer {% if loop.index0 % 3 == 1 %}lg:mt-14{% elif loop.index0 % 3 == 2 %}lg:mt-7{% endif %}" onclick="openLightbox('{{ g_item.url }}')">
           <div class="overflow-hidden bg-white {% if loop.index0 % 2 == 0 %}aspect-[4/5]{% else %}aspect-[4/3]{% endif %} relative">
             <img src="{{ g_item.url }}" alt="{{ clean_cap }}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" onerror="this.onerror=null;this.src='{{ safe_fallback_img }}'"/>
@@ -930,7 +1041,7 @@
             </div>
           </div>
           <div class="mt-4 flex items-baseline justify-between gap-4 border-t border-espacio-line pt-3">
-            <p class="text-xs sm:text-sm text-espacio-ink font-normal truncate">{{ clean_cap }}</p>
+            <p class="text-xs sm:text-sm text-espacio-ink font-normal leading-snug" data-lang-ca="{{ cap_ca }}" data-lang-es="{{ cap_es }}">{{ clean_cap }}</p>
             <span class="text-[10px] uppercase tracking-[0.2em] text-espacio-muted shrink-0">0{{ loop.index }}</span>
           </div>
         </article>
@@ -987,29 +1098,31 @@
 
   <!-- ==================== SECCIÓN 7: MARQUEE INFINITO (SIN ÍTEMS VACÍOS NI DOBLE ◆) ==================== -->
   <section class="bg-white border-y border-espacio-line py-9 overflow-hidden">
-    {% set raw_marquee = [
-      (biz_cat|trim)|upper,
-      ui.mq_1,
-      ui.mq_2,
-      ui.mq_3,
-      ui.mq_4,
-      (biz_city|trim)|upper,
-      ui.mq_5,
-      ui.mq_6
+    {% set marquee_items = [
+      {'type': 'cat', 'ca': (biz_cat_ca|trim)|upper, 'es': (biz_cat_es|trim)|upper, 'val': (biz_cat_active|trim)|upper},
+      {'type': 'i18n', 'key': 'mq_1', 'val': ui.mq_1},
+      {'type': 'i18n', 'key': 'mq_2', 'val': ui.mq_2},
+      {'type': 'i18n', 'key': 'mq_3', 'val': ui.mq_3},
+      {'type': 'i18n', 'key': 'mq_4', 'val': ui.mq_4},
+      {'type': 'static', 'val': (biz_city|trim)|upper},
+      {'type': 'i18n', 'key': 'mq_5', 'val': ui.mq_5},
+      {'type': 'i18n', 'key': 'mq_6', 'val': ui.mq_6}
     ] %}
-    {% set clean_marquee = [] %}
-    {% for m in raw_marquee %}
-      {% if m and m|trim and (m|trim) not in clean_marquee %}
-        {% set _ = clean_marquee.append(m|trim) %}
-      {% endif %}
-    {% endfor %}
     <div class="marquee-track flex items-center gap-14 text-lg sm:text-2xl font-light uppercase tracking-[0.18em] text-espacio-ink/75">
       {% for _ in range(2) %}
-        {% for m in clean_marquee %}
-        <span class="flex items-center gap-14 whitespace-nowrap">
-          <span>{{ m }}</span>
-          <span class="text-espacio-muted/40 text-xs" aria-hidden="true">◆</span>
-        </span>
+        {% for m in marquee_items %}
+          {% if m.val %}
+          <span class="flex items-center gap-14 whitespace-nowrap">
+            {% if m.type == 'i18n' %}
+            <span data-i18n="{{ m.key }}">{{ m.val }}</span>
+            {% elif m.type == 'cat' %}
+            <span data-lang-ca="{{ m.ca }}" data-lang-es="{{ m.es }}">{{ m.val }}</span>
+            {% else %}
+            <span>{{ m.val }}</span>
+            {% endif %}
+            <span class="text-espacio-muted/40 text-xs" aria-hidden="true">◆</span>
+          </span>
+          {% endif %}
         {% endfor %}
       {% endfor %}
     </div>
@@ -1153,11 +1266,11 @@
           <span class="block text-[10px] uppercase tracking-[0.2em] text-white/60 mb-3" data-i18n="qual_s1">{{ ui.qual_s1 }}</span>
           <div id="qual-type-group" class="flex flex-wrap gap-2.5">
             {% for s in services_list[:4] %}
-            <button type="button" class="qual-chip px-4 py-2.5 text-xs uppercase tracking-[0.12em] {% if loop.first %}is-selected{% endif %}" data-qual-type="{{ s.nombre }}">
+            <button type="button" class="qual-chip px-4 py-2.5 text-xs uppercase tracking-[0.12em] {% if loop.first %}is-selected{% endif %}" data-qual-idx="{{ loop.index0 }}" data-qual-type="{{ s.nombre }}" data-qual-type-ca="{{ s.nombre_ca }}" data-qual-type-es="{{ s.nombre_es }}">
               {{ s.nombre }}
             </button>
             {% endfor %}
-            <button type="button" class="qual-chip px-4 py-2.5 text-xs uppercase tracking-[0.12em]" data-qual-type="{{ ui.qual_other }}" data-i18n="qual_other">
+            <button type="button" class="qual-chip px-4 py-2.5 text-xs uppercase tracking-[0.12em]" data-qual-type="{{ ui.qual_other }}" data-qual-type-ca="{{ UI_CA.qual_other }}" data-qual-type-es="{{ UI_ES.qual_other }}" data-i18n="qual_other">
               {{ ui.qual_other }}
             </button>
           </div>
@@ -1182,8 +1295,8 @@
         <a id="qual-cta-btn" href="{{ primary_cta_href }}" {% if wa_url %}target="_blank" rel="noopener"{% endif %} class="w-full py-4 px-6 bg-white text-espacio-navy hover:bg-espacio-stone text-xs font-semibold uppercase tracking-[0.2em] flex items-center justify-center gap-3 transition-colors">
           <span class="material-symbols-outlined text-lg">chat</span>
           <span data-i18n="{% if wa_url %}qual_cta_wa{% elif phone_num %}qual_cta_call{% else %}qual_cta_contact{% endif %}">
-            {% if wa_url %}{{ ui.qual_cta_wa }}{% elif phone_num %}{{ ui.qual_cta_call }} ({{ phone_num }}){% else %}{{ ui.qual_cta_contact }}{% endif %}
-          </span>
+            {% if wa_url %}{{ ui.qual_cta_wa }}{% elif phone_num %}{{ ui.qual_cta_call }}{% else %}{{ ui.qual_cta_contact }}{% endif %}
+          </span>{% if not wa_url and phone_num %}<span> ({{ phone_num }})</span>{% endif %}
         </a>
 
         <p id="qual-preview" class="mt-4 text-[11px] text-white/55 font-light italic"></p>
@@ -1221,10 +1334,10 @@
 
 <!-- ==================== LIGHTBOX EDITORIAL ==================== -->
 <div id="lightbox-modal" class="fixed inset-0 z-50 bg-espacio-navy/95 backdrop-blur-md hidden flex items-center justify-center p-4 sm:p-8" onclick="closeLightbox()">
-  <button type="button" class="absolute top-6 right-6 w-11 h-11 border border-white/30 text-white hover:bg-white hover:text-espacio-navy flex items-center justify-center transition-colors" onclick="closeLightbox()" aria-label="Cerrar">
+  <button type="button" class="absolute top-6 right-6 w-11 h-11 border border-white/30 text-white hover:bg-white hover:text-espacio-navy flex items-center justify-center transition-colors" onclick="closeLightbox()" aria-label="{{ ui.aria_close }}" data-i18n-aria="aria_close">
     <span class="material-symbols-outlined text-xl">close</span>
   </button>
-  <img id="lightbox-img" src="" alt="Proyecto ampliado" class="max-w-full max-h-[85vh] object-contain shadow-2xl" onclick="event.stopPropagation()"/>
+  <img id="lightbox-img" src="" alt="{{ ui.alt_zoomed }}" data-i18n-alt="alt_zoomed" class="max-w-full max-h-[85vh] object-contain shadow-2xl" onclick="event.stopPropagation()"/>
 </div>
 
 <script>
@@ -1261,29 +1374,66 @@
       link.addEventListener('click', () => mobileMenu && mobileMenu.classList.add('hidden'));
     });
 
-    // 3. Cascada Hero (Ken Burns + Fallback automático de vídeo)
+    // 3. Cascada Hero (Ken Burns apilado sin salto + Fallback automático de vídeo)
     const heroVideo = document.getElementById('hero-video');
     const kbFallback = document.getElementById('hero-kb-fallback');
     const kbContainer = document.getElementById('hero-kb-container');
     const motionBtn = document.getElementById('hero-motion-toggle');
     const motionIcon = document.getElementById('hero-motion-icon');
+    const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let kbInterval = null;
-    let kbPaused = false;
+    let kbPaused = prefersReducedMotion;
 
     function startKenBurns(rootEl) {
       if (!rootEl) return;
       const slides = Array.from(rootEl.querySelectorAll('.hero-kb-slide'));
       const dots = Array.from(document.querySelectorAll('.hero-dot'));
       if (slides.length <= 1) return;
+
+      if (prefersReducedMotion) {
+        slides.forEach((s, i) => {
+          s.classList.remove('is-kb-running', 'is-leaving', 'is-entering');
+          s.classList.toggle('is-active', i === 0);
+        });
+        if (motionIcon) motionIcon.textContent = 'play_arrow';
+        return;
+      }
+
       let idx = 0;
+      let transitioning = false;
       if (kbInterval) clearInterval(kbInterval);
       kbInterval = setInterval(() => {
-        if (kbPaused) return;
-        slides[idx].classList.remove('is-active');
+        if (kbPaused || transitioning) return;
+        transitioning = true;
+        const outgoing = slides[idx];
+        const nextIdx = (idx + 1) % slides.length;
+        const incoming = slides[nextIdx];
+
         if (dots[idx]) { dots[idx].classList.remove('bg-white/90'); dots[idx].classList.add('bg-white/30'); }
-        idx = (idx + 1) % slides.length;
-        slides[idx].classList.add('is-active');
-        if (dots[idx]) { dots[idx].classList.remove('bg-white/30'); dots[idx].classList.add('bg-white/90'); }
+        if (dots[nextIdx]) { dots[nextIdx].classList.remove('bg-white/30'); dots[nextIdx].classList.add('bg-white/90'); }
+
+        // 1. La saliente queda opaca debajo (z-index: 1) manteniendo su zoom en marcha
+        outgoing.classList.remove('is-active', 'is-entering');
+        outgoing.classList.add('is-leaving');
+
+        // 2. La entrante arranca su zoom antes de empezar el fundido encima (z-index: 2, opacity: 0)
+        incoming.classList.remove('is-active', 'is-leaving', 'is-entering', 'is-kb-running');
+        void incoming.offsetWidth;
+        incoming.classList.add('is-kb-running');
+
+        // 3. Pre-roll breve (120 ms) y subida de opacidad de 0 -> 1 sobre la saliente
+        setTimeout(() => {
+          incoming.classList.add('is-entering');
+        }, 120);
+
+        // 4. Al terminar el fundido (1100 ms + margen), retirar la saliente ya oculta y reiniciar su zoom
+        setTimeout(() => {
+          outgoing.classList.remove('is-leaving', 'is-kb-running');
+          incoming.classList.remove('is-entering');
+          incoming.classList.add('is-active');
+          idx = nextIdx;
+          transitioning = false;
+        }, 1300);
       }, 6500);
     }
 
@@ -1353,11 +1503,36 @@
         const key = el.getAttribute('data-i18n');
         if (key && d[key]) el.textContent = d[key];
       });
+      document.querySelectorAll('[data-i18n-aria]').forEach(el => {
+        const key = el.getAttribute('data-i18n-aria');
+        if (key && d[key]) el.setAttribute('aria-label', d[key]);
+      });
+      document.querySelectorAll('[data-i18n-alt]').forEach(el => {
+        const key = el.getAttribute('data-i18n-alt');
+        if (key && d[key]) el.setAttribute('alt', d[key]);
+      });
+      document.querySelectorAll('[data-lang-ca][data-lang-es]').forEach(el => {
+        const txt = el.getAttribute('data-lang-' + lang);
+        if (txt !== null) el.textContent = txt;
+      });
+      document.querySelectorAll('[data-lang-html-ca][data-lang-html-es]').forEach(el => {
+        const html = el.getAttribute('data-lang-html-' + lang);
+        if (html !== null) el.innerHTML = html;
+      });
+      document.querySelectorAll('[data-qual-type-ca][data-qual-type-es]').forEach(btn => {
+        const val = btn.getAttribute('data-qual-type-' + lang);
+        if (val) {
+          btn.setAttribute('data-qual-type', val);
+          btn.textContent = val;
+        }
+      });
+      const activeChip = document.querySelector('#qual-type-group .qual-chip.is-selected');
+      if (activeChip) {
+        selectedType = activeChip.getAttribute('data-qual-type') || selectedType;
+      }
       document.querySelectorAll('[data-set-lang]').forEach(btn => {
         btn.classList.toggle('is-active', btn.getAttribute('data-set-lang') === lang);
       });
-      const otherBtn = document.querySelector('[data-i18n="qual_other"]');
-      if (otherBtn) otherBtn.setAttribute('data-qual-type', d.qual_other);
       updateQualCta();
     }
 
@@ -1390,6 +1565,15 @@
         b.classList.toggle('is-selected', b.getAttribute('data-qual-type') === typeName);
       });
       updateQualCta();
+    };
+    window.selectProjectTypeByIndex = function(idx) {
+      const target = document.querySelector('[data-qual-idx="' + idx + '"]');
+      if (target) {
+        document.querySelectorAll('[data-qual-type]').forEach(b => b.classList.remove('is-selected'));
+        target.classList.add('is-selected');
+        selectedType = target.getAttribute('data-qual-type') || selectedType;
+        updateQualCta();
+      }
     };
 
     updateQualCta();

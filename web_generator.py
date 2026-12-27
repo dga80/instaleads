@@ -1604,11 +1604,13 @@ def generar_web_comercio(
     # 3.0 Inyectar contenido enriquecido enviado explícitamente por el agente (Muse)
     if enr:
         for k_txt in (
-            "titular", "titular_normal", "titular_cursiva", "subtitulo",
+            "titular", "titular_ca", "titular_es", "titular_normal", "titular_cursiva",
+            "subtitulo", "subtitulo_ca", "subtitulo_es",
             "about_titular_antes", "about_titular_cursiva", "about_titular_despues",
-            "about_texto", "sobre_nosotros", "cta_titular", "cta_subtitulo",
-            "tagline_footer", "categoria_clean", "badge_status",
-            "registro_sanitario", "financiacion"
+            "about_texto", "sobre_nosotros", "sobre_nosotros_ca", "sobre_nosotros_es",
+            "cta_titular", "cta_subtitulo",
+            "tagline_footer", "categoria_clean", "categoria_clean_ca", "categoria_clean_es",
+            "badge_status", "registro_sanitario", "financiacion"
         ):
             if enr.get(k_txt):
                 web_content[k_txt] = enr[k_txt]
@@ -1638,13 +1640,23 @@ def generar_web_comercio(
 
         if isinstance(enr.get("galeria"), list) and len(enr["galeria"]) > 0:
             gal_in = []
+            _is_ca_enr = str(enr.get("idioma") or "").strip().lower().startswith("ca")
+            _gal_fb_prefix = "Instal·lacions de " if _is_ca_enr else "Instalaciones de "
             for g_item in enr["galeria"][:8]:
                 if isinstance(g_item, str) and g_item.strip().startswith("http"):
-                    gal_in.append({"url": g_item.strip(), "caption": f"Instalaciones de {nombre}"})
+                    gal_in.append({"url": g_item.strip(), "caption": f"{_gal_fb_prefix}{nombre}"})
                 elif isinstance(g_item, dict):
                     g_url = (g_item.get("url") or g_item.get("imagen") or g_item.get("image_url") or "").strip()
                     if g_url.startswith("http"):
-                        gal_in.append({"url": g_url, "caption": (g_item.get("caption") or g_item.get("titulo") or f"Instalaciones de {nombre}").strip()})
+                        gal_entry = {
+                            "url": g_url,
+                            "caption": (g_item.get("caption") or g_item.get("titulo") or f"{_gal_fb_prefix}{nombre}").strip(),
+                        }
+                        if g_item.get("caption_ca"):
+                            gal_entry["caption_ca"] = str(g_item["caption_ca"]).strip()
+                        if g_item.get("caption_es"):
+                            gal_entry["caption_es"] = str(g_item["caption_es"]).strip()
+                        gal_in.append(gal_entry)
             if gal_in:
                 web_content["galeria"] = gal_in
 
